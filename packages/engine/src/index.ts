@@ -10,6 +10,7 @@ import {
   collectSecurityOnion,
   ingestExternal,
   ingestOpenAnt,
+  ingestPurpleKnight,
   ingestScuba,
   parseNucleiJsonl,
   runNuclei,
@@ -268,6 +269,22 @@ export function ingestScubaReport(engagementId: string, reportPath: string): Fin
   return result.findings;
 }
 
+export function ingestPurpleKnightReport(engagementId: string, reportPath: string): Finding[] {
+  const engagement = requireEngagement(engagementId);
+  const result = ingestPurpleKnight({ engagement, reportPath });
+  persistFindings(engagement, result.findings);
+  const { failed, passed, indicators, iocs, forest } = result.summary;
+  recordRun({
+    engagementId: engagement.id,
+    sensor: "purple_knight",
+    status: "succeeded",
+    message: `Purple Knight ${forest}: ${failed} failed (${iocs} IOC), ${passed} passed across ${indicators} indicators`,
+    findingCount: result.findings.length,
+    artifactPath: result.artifactPath,
+  });
+  return result.findings;
+}
+
 export function ingestExternalPayload(input: {
   engagementId: string;
   filePath?: string;
@@ -382,6 +399,7 @@ export function seedLabEngagement(): Engagement {
         path.join(root, "lab/fixtures/external"),
         path.join(root, "lab/fixtures/nuclei"),
         path.join(root, "lab/fixtures/scuba"),
+        path.join(root, "lab/fixtures/purple-knight"),
       ],
     },
   });

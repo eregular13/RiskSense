@@ -193,6 +193,30 @@ export default function CollectPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Purple Knight (Active Directory)</CardTitle>
+          <CardDescription>
+            Ingest a Semperis Purple Knight indicator export (CSV/JSON). Failed AD / Entra ID indicators
+            of exposure and compromise become control gaps. SenseReady does not query a live directory.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            disabled={Boolean(busy)}
+            onClick={() =>
+              void post(
+                `/api/engagements/${params.id}/sensors/purple-knight`,
+                { fixture: true },
+                "Purple Knight ingest",
+              )
+            }
+          >
+            {busy === "Purple Knight ingest" ? "Ingesting…" : "Ingest lab report"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>External scanner JSON</CardTitle>
           <CardDescription>
             Paste Nuclei JSONL, nmap-style host lists, or {"{ tool, findings[] }"}. No live pentest runner is attached.

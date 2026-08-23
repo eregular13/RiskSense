@@ -56,8 +56,8 @@ export default function HomePage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Client engagements</h1>
           <p className="mt-1 max-w-2xl text-sm text-zinc-400">
-            Record authorization, collect scoped telemetry from Security Onion, Nuclei, OpenAnt, and
-            CISA SCuBA reports, then export a CIS / NIST / ISO control plan into Risk Ready.
+            Record authorization, collect scoped telemetry from Security Onion, Nuclei, OpenAnt, CISA
+            SCuBA, and Purple Knight reports, then export a CIS / NIST / ISO control plan into Risk Ready.
           </p>
         </div>
         <div className="flex gap-2">

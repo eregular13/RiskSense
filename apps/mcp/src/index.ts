@@ -12,6 +12,7 @@ import {
   generatePlan,
   ingestExternalPayload,
   ingestOpenAntReport,
+  ingestPurpleKnightReport,
   ingestScubaReport,
   listEngagements,
   listFindings,
@@ -99,7 +100,7 @@ server.tool(
 
 server.tool(
   "sensor_health",
-  "Show Nuclei, Security Onion, OpenAnt, external ingest, and CISA SCuBA status.",
+  "Show Nuclei, Security Onion, OpenAnt, external ingest, CISA SCuBA, and Purple Knight status.",
   async () => text(sensorHealth()),
 );
 
@@ -149,6 +150,16 @@ server.tool(
     reportPath: z.string(),
   },
   async (args) => text(ingestScubaReport(args.engagementId, args.reportPath)),
+);
+
+server.tool(
+  "ingest_purple_knight",
+  "Ingest a Semperis Purple Knight indicator export (CSV checklist or JSON) from an allowlisted path. Failed Active Directory / Entra ID indicators of exposure and compromise become control gaps. No live directory is queried.",
+  {
+    engagementId: z.string(),
+    reportPath: z.string(),
+  },
+  async (args) => text(ingestPurpleKnightReport(args.engagementId, args.reportPath)),
 );
 
 server.tool(

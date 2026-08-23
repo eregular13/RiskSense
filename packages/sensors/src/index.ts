@@ -25,12 +25,21 @@ export {
   scubaHealth,
   SCUBA_CONTROL_MAP,
 } from "./scuba";
+export {
+  ingestPurpleKnight,
+  mapPurpleKnightControl,
+  parseCsv,
+  parsePurpleKnight,
+  purpleKnightHealth,
+  PURPLE_KNIGHT_CONTROL_MAP,
+} from "./purple-knight";
 export { redact } from "./util";
 
 import type { SensorHealth } from "@senseready/schema";
 import { externalHealth } from "./external";
 import { nucleiHealth } from "./nuclei";
 import { openAntHealth } from "./openant";
+import { purpleKnightHealth } from "./purple-knight";
 import { scubaHealth } from "./scuba";
 import { securityOnionHealth } from "./security-onion";
 
@@ -41,5 +50,6 @@ export function allSensorHealth(): SensorHealth[] {
     openAntHealth(),
     externalHealth(),
     scubaHealth(),
+    purpleKnightHealth(),
   ];
 }
