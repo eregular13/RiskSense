@@ -8,6 +8,7 @@ export const FindingSourceSchema = z.enum([
   "security_onion",
   "openant",
   "external",
+  "scuba",
 ]);
 export type FindingSource = z.infer<typeof FindingSourceSchema>;
 
@@ -194,7 +195,7 @@ export const GrcPlanSchema = z.object({
 export type GrcPlan = z.infer<typeof GrcPlanSchema>;
 
 export const SensorHealthSchema = z.object({
-  id: z.enum(["nuclei", "security_onion", "openant", "external"]),
+  id: z.enum(["nuclei", "security_onion", "openant", "external", "scuba"]),
   label: z.string(),
   status: z.enum(["ready", "mock", "missing", "misconfigured", "error"]),
   detail: z.string(),

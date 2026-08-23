@@ -18,14 +18,28 @@ export {
 } from "./security-onion";
 export { ingestOpenAnt, openAntHealth, parseOpenAntJson } from "./openant";
 export { externalHealth, ingestExternal, parseExternal } from "./external";
+export {
+  ingestScuba,
+  mapScubaControl,
+  parseScubaResults,
+  scubaHealth,
+  SCUBA_CONTROL_MAP,
+} from "./scuba";
 export { redact } from "./util";
 
 import type { SensorHealth } from "@senseready/schema";
 import { externalHealth } from "./external";
 import { nucleiHealth } from "./nuclei";
 import { openAntHealth } from "./openant";
+import { scubaHealth } from "./scuba";
 import { securityOnionHealth } from "./security-onion";
 
 export function allSensorHealth(): SensorHealth[] {
-  return [nucleiHealth(), securityOnionHealth(), openAntHealth(), externalHealth()];
+  return [
+    nucleiHealth(),
+    securityOnionHealth(),
+    openAntHealth(),
+    externalHealth(),
+    scubaHealth(),
+  ];
 }

@@ -10,6 +10,7 @@ import {
   collectSecurityOnion,
   ingestExternal,
   ingestOpenAnt,
+  ingestScuba,
   parseNucleiJsonl,
   runNuclei,
 } from "@senseready/sensors";
@@ -251,6 +252,22 @@ export function ingestOpenAntReport(engagementId: string, reportPath: string): F
   return result.findings;
 }
 
+export function ingestScubaReport(engagementId: string, reportPath: string): Finding[] {
+  const engagement = requireEngagement(engagementId);
+  const result = ingestScuba({ engagement, reportPath });
+  persistFindings(engagement, result.findings);
+  const { failures, warnings, passes, policies, tenant } = result.summary;
+  recordRun({
+    engagementId: engagement.id,
+    sensor: "scuba",
+    status: "succeeded",
+    message: `SCuBA ${tenant}: ${failures} fail, ${warnings} warn, ${passes} pass across ${policies} policies`,
+    findingCount: result.findings.length,
+    artifactPath: result.artifactPath,
+  });
+  return result.findings;
+}
+
 export function ingestExternalPayload(input: {
   engagementId: string;
   filePath?: string;
@@ -364,6 +381,7 @@ export function seedLabEngagement(): Engagement {
         path.join(root, "lab/fixtures/openant"),
         path.join(root, "lab/fixtures/external"),
         path.join(root, "lab/fixtures/nuclei"),
+        path.join(root, "lab/fixtures/scuba"),
       ],
     },
   });

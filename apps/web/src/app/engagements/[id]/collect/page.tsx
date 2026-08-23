@@ -169,6 +169,30 @@ export default function CollectPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>CISA SCuBA</CardTitle>
+          <CardDescription>
+            Ingest a ScubaGear (M365) ScubaResults.json. Failing SHALL/SHOULD baseline policies become
+            control gaps. SenseReady does not assess a live tenant.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            disabled={Boolean(busy)}
+            onClick={() =>
+              void post(
+                `/api/engagements/${params.id}/sensors/scuba`,
+                { fixture: true },
+                "SCuBA ingest",
+              )
+            }
+          >
+            {busy === "SCuBA ingest" ? "Ingesting…" : "Ingest lab report"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>External scanner JSON</CardTitle>
           <CardDescription>
             Paste Nuclei JSONL, nmap-style host lists, or {"{ tool, findings[] }"}. No live pentest runner is attached.

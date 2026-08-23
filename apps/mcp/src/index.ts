@@ -12,6 +12,7 @@ import {
   generatePlan,
   ingestExternalPayload,
   ingestOpenAntReport,
+  ingestScubaReport,
   listEngagements,
   listFindings,
   loadNucleiFixture,
@@ -96,8 +97,10 @@ server.tool(
   async (args) => text(authorize(args.engagementId, args)),
 );
 
-server.tool("sensor_health", "Show Nuclei, Security Onion, OpenAnt, and external ingest status.", async () =>
-  text(sensorHealth()),
+server.tool(
+  "sensor_health",
+  "Show Nuclei, Security Onion, OpenAnt, external ingest, and CISA SCuBA status.",
+  async () => text(sensorHealth()),
 );
 
 server.tool(
@@ -136,6 +139,16 @@ server.tool(
     reportPath: z.string(),
   },
   async (args) => text(ingestOpenAntReport(args.engagementId, args.reportPath)),
+);
+
+server.tool(
+  "ingest_scuba",
+  "Ingest a CISA SCuBA ScubaGear (M365) ScubaResults.json from an allowlisted path. Failing SHALL/SHOULD policies become control gaps. No live tenant assessment is run.",
+  {
+    engagementId: z.string(),
+    reportPath: z.string(),
+  },
+  async (args) => text(ingestScubaReport(args.engagementId, args.reportPath)),
 );
 
 server.tool(
