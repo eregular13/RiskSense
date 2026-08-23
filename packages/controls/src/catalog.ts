@@ -5,7 +5,13 @@ export type MappingRule = {
   cwe?: string[];
   tags?: string[];
   sources?: Array<
-    "nuclei" | "security_onion" | "openant" | "external" | "scuba" | "purple_knight"
+    | "nuclei"
+    | "security_onion"
+    | "openant"
+    | "external"
+    | "scuba"
+    | "purple_knight"
+    | "forest_druid"
   >;
   control: MappedControl;
 };

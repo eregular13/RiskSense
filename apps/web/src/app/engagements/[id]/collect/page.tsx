@@ -217,6 +217,30 @@ export default function CollectPage() {
 
       <Card>
         <CardHeader>
+          <CardTitle>Forest Druid (Tier 0 attack paths)</CardTitle>
+          <CardDescription>
+            Ingest a Semperis Forest Druid export (CSV/JSON). Non-Tier 0 principals with
+            privilege-escalation paths into Tier 0 become control gaps. SenseReady does not query a live directory.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button
+            disabled={Boolean(busy)}
+            onClick={() =>
+              void post(
+                `/api/engagements/${params.id}/sensors/forest-druid`,
+                { fixture: true },
+                "Forest Druid ingest",
+              )
+            }
+          >
+            {busy === "Forest Druid ingest" ? "Ingesting…" : "Ingest lab report"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
           <CardTitle>External scanner JSON</CardTitle>
           <CardDescription>
             Paste Nuclei JSONL, nmap-style host lists, or {"{ tool, findings[] }"}. No live pentest runner is attached.

@@ -11,6 +11,7 @@ import {
   exportEngagement,
   generatePlan,
   ingestExternalPayload,
+  ingestForestDruidReport,
   ingestOpenAntReport,
   ingestPurpleKnightReport,
   ingestScubaReport,
@@ -100,7 +101,7 @@ server.tool(
 
 server.tool(
   "sensor_health",
-  "Show Nuclei, Security Onion, OpenAnt, external ingest, CISA SCuBA, and Purple Knight status.",
+  "Show Nuclei, Security Onion, OpenAnt, external ingest, CISA SCuBA, Purple Knight, and Forest Druid status.",
   async () => text(sensorHealth()),
 );
 
@@ -160,6 +161,16 @@ server.tool(
     reportPath: z.string(),
   },
   async (args) => text(ingestPurpleKnightReport(args.engagementId, args.reportPath)),
+);
+
+server.tool(
+  "ingest_forest_druid",
+  "Ingest a Semperis Forest Druid Tier 0 attack-path export (CSV or JSON) from an allowlisted path. Non-Tier 0 principals with privilege-escalation paths into Tier 0 become control gaps. No live directory is queried.",
+  {
+    engagementId: z.string(),
+    reportPath: z.string(),
+  },
+  async (args) => text(ingestForestDruidReport(args.engagementId, args.reportPath)),
 );
 
 server.tool(

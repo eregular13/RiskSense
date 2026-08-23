@@ -33,10 +33,18 @@ export {
   purpleKnightHealth,
   PURPLE_KNIGHT_CONTROL_MAP,
 } from "./purple-knight";
+export {
+  forestDruidHealth,
+  ingestForestDruid,
+  mapForestDruidControl,
+  parseForestDruid,
+  FOREST_DRUID_TIER0_CONTROL,
+} from "./forest-druid";
 export { redact } from "./util";
 
 import type { SensorHealth } from "@senseready/schema";
 import { externalHealth } from "./external";
+import { forestDruidHealth } from "./forest-druid";
 import { nucleiHealth } from "./nuclei";
 import { openAntHealth } from "./openant";
 import { purpleKnightHealth } from "./purple-knight";
@@ -51,5 +59,6 @@ export function allSensorHealth(): SensorHealth[] {
     externalHealth(),
     scubaHealth(),
     purpleKnightHealth(),
+    forestDruidHealth(),
   ];
 }

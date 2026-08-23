@@ -9,6 +9,7 @@ import {
   assertTargetInScope,
   collectSecurityOnion,
   ingestExternal,
+  ingestForestDruid,
   ingestOpenAnt,
   ingestPurpleKnight,
   ingestScuba,
@@ -285,6 +286,22 @@ export function ingestPurpleKnightReport(engagementId: string, reportPath: strin
   return result.findings;
 }
 
+export function ingestForestDruidReport(engagementId: string, reportPath: string): Finding[] {
+  const engagement = requireEngagement(engagementId);
+  const result = ingestForestDruid({ engagement, reportPath });
+  persistFindings(engagement, result.findings);
+  const { risky, approved, paths, forest } = result.summary;
+  recordRun({
+    engagementId: engagement.id,
+    sensor: "forest_druid",
+    status: "succeeded",
+    message: `Forest Druid ${forest}: ${risky} risky Tier 0 path(s), ${approved} approved across ${paths} relationships`,
+    findingCount: result.findings.length,
+    artifactPath: result.artifactPath,
+  });
+  return result.findings;
+}
+
 export function ingestExternalPayload(input: {
   engagementId: string;
   filePath?: string;
@@ -400,6 +417,7 @@ export function seedLabEngagement(): Engagement {
         path.join(root, "lab/fixtures/nuclei"),
         path.join(root, "lab/fixtures/scuba"),
         path.join(root, "lab/fixtures/purple-knight"),
+        path.join(root, "lab/fixtures/forest-druid"),
       ],
     },
   });
