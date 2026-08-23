@@ -1,0 +1,29 @@
+{
+  "name": "senseready",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Sensor-to-GRC workstation that feeds Risk Ready with authorized environment findings.",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @senseready/web",
+    "mcp": "NODE_OPTIONS=--experimental-sqlite npm run start -w @senseready/mcp",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "seed": "NODE_OPTIONS=--experimental-sqlite tsx scripts/seed.ts",
+    "lab:up": "docker compose -f lab/compose.yml up -d",
+    "lab:mock-so": "PORT=18443 node lab/mock-so/server.mjs",
+    "lab:down": "docker compose -f lab/compose.yml down",
+    "lint": "npm run lint -w @senseready/web"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

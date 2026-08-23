@@ -1,0 +1,19 @@
+services:
+  juiceshop:
+    image: bkimminich/juice-shop:v17.3.0
+    ports:
+      - "30080:3000"
+    restart: unless-stopped
+  mock-so:
+    image: node:22-alpine
+    working_dir: /app/lab/mock-so
+    volumes:
+      - ../:/app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8443"
+      SO_MOCK_CLIENT_ID: senseready
+      SO_MOCK_CLIENT_SECRET: lab-secret
+    ports:
+      - "18443:8443"
+    restart: unless-stopped

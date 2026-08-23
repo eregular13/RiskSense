@@ -1,0 +1,20 @@
+{
+  "tool": "nmap",
+  "findings": [
+    {
+      "title": "Open HTTP service on lab Juice Shop",
+      "severity": "info",
+      "asset": "localhost",
+      "description": "Port 30080/tcp http is open on the authorized lab target.",
+      "tags": ["inventory", "nmap"]
+    }
+  ],
+  "hosts": [
+    {
+      "address": "127.0.0.1",
+      "ports": [
+        { "port": 30080, "protocol": "tcp", "state": "open", "service": "http" }
+      ]
+    }
+  ]
+}

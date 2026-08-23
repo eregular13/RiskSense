@@ -1,0 +1,16 @@
+{
+  "name": "@senseready/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@senseready/controls": "0.1.0",
+    "@senseready/riskready": "0.1.0",
+    "@senseready/schema": "0.1.0",
+    "@senseready/sensors": "0.1.0",
+    "@senseready/store": "0.1.0"
+  }
+}

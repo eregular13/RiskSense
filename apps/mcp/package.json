@@ -1,0 +1,19 @@
+{
+  "name": "@senseready/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "senseready-mcp": "./src/index.ts"
+  },
+  "scripts": {
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.17.5",
+    "@senseready/engine": "0.1.0",
+    "@senseready/schema": "0.1.0",
+    "tsx": "^4.20.5",
+    "zod": "^3.25.76"
+  }
+}

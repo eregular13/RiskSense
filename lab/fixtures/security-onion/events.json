@@ -1,0 +1,51 @@
+{
+  "events": [
+    {
+      "id": "so-1",
+      "timestamp": "2026-08-23T14:12:00.000Z",
+      "severity": "high",
+      "title": "Repeated failed logins on customer portal",
+      "message": "Zeek and Suricata observed 40 failed authentications against juiceshop.lab in 10 minutes.",
+      "category": "auth",
+      "host": { "name": "juiceshop.lab" },
+      "rule": { "name": "Multiple failed authentications", "category": "auth" },
+      "tags": ["auth", "login", "bruteforce"],
+      "source": { "ip": "10.8.0.40" }
+    },
+    {
+      "id": "so-2",
+      "timestamp": "2026-08-23T14:20:00.000Z",
+      "severity": "medium",
+      "title": "HTTP basic credentials on an unencrypted session",
+      "message": "Cleartext HTTP on juiceshop.lab carried an Authorization header. SenseReady stores a redacted event only.",
+      "category": "unencrypted",
+      "host": { "name": "juiceshop.lab" },
+      "rule": { "name": "Cleartext credentials", "category": "unencrypted" },
+      "tags": ["ssl", "cleartext", "unencrypted", "http"],
+      "source": { "ip": "10.8.0.21" }
+    },
+    {
+      "id": "so-3",
+      "timestamp": "2026-08-23T14:40:00.000Z",
+      "severity": "high",
+      "title": "Periodic outbound DNS to a newly registered domain",
+      "message": "workstation.lab queried a domain first seen in the last 24 hours at a regular interval.",
+      "category": "dns",
+      "host": { "name": "workstation.lab" },
+      "rule": { "name": "Suspicious DNS cadence", "category": "dns" },
+      "tags": ["dns", "beacon", "c2"],
+      "destination": { "ip": "203.0.113.80" }
+    },
+    {
+      "id": "so-4",
+      "timestamp": "2026-08-23T15:05:00.000Z",
+      "severity": "medium",
+      "title": "Sensor silence on so-manager.lab",
+      "message": "The Zeek collector for VLAN 20 stopped shipping logs for 26 minutes.",
+      "category": "logging",
+      "host": { "name": "so-manager.lab" },
+      "rule": { "name": "Collector heartbeat missing", "category": "logging" },
+      "tags": ["logging", "missing-logs", "audit"]
+    }
+  ]
+}

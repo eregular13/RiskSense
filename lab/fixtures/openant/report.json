@@ -1,0 +1,33 @@
+{
+  "project": "clearstream/payments-api",
+  "commit": "lab-fixture",
+  "generatedAt": "2026-08-23T15:30:00.000Z",
+  "pipeline": "parse,enhance,analyze,report",
+  "notes": "Fixture report only. SenseReady does not run OpenAnt verify or dynamic-test stages.",
+  "findings": [
+    {
+      "title": "SQL injection in checkout total calculation",
+      "severity": "critical",
+      "cwe": "CWE-89",
+      "file": "apps/checkout/payment.py",
+      "description": "User-controlled discount codes are concatenated into a SQL string in calculate_total(). Parameterized queries are not used.",
+      "tags": ["sqli", "injection"]
+    },
+    {
+      "title": "Hardcoded payment-gateway credential",
+      "severity": "high",
+      "cwe": "CWE-798",
+      "file": "apps/checkout/config.py",
+      "description": "A static gateway token is assigned in source. The report does not include the secret value.",
+      "tags": ["secret", "hardcoded"]
+    },
+    {
+      "title": "Reflected XSS on order confirmation",
+      "severity": "medium",
+      "cwe": "CWE-79",
+      "file": "apps/web/order_status.js",
+      "description": "The confirmation banner inserts query parameters into innerHTML without encoding.",
+      "tags": ["xss"]
+    }
+  ]
+}
