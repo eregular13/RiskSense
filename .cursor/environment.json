@@ -1,0 +1,20 @@
+{
+  "name": "SenseReady",
+  "install": "npm install && ([ -f .env ] || cp .env.example .env)",
+  "terminals": [
+    {
+      "name": "mock-security-onion",
+      "command": "npm run lab:mock-so",
+      "description": "Mock Security Onion Connect API (OAuth + /connect/events) on port 18443. Used when no live Security Onion grid credentials are configured."
+    },
+    {
+      "name": "web",
+      "command": "npm run dev",
+      "description": "SenseReady Next.js consultant console on http://127.0.0.1:43123. Use 'Load lab engagement' then Collect -> Findings -> GRC plan -> Risk Ready."
+    }
+  ],
+  "ports": [
+    { "name": "SenseReady web console", "port": 43123 },
+    { "name": "Mock Security Onion", "port": 18443 }
+  ]
+}
