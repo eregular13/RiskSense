@@ -11,10 +11,8 @@ import {
   exportEngagement,
   generatePlan,
   ingestExternalPayload,
-  ingestForestDruidReport,
   ingestOpenAntReport,
-  ingestPurpleKnightReport,
-  ingestScubaReport,
+  ingestReport,
   listEngagements,
   listFindings,
   loadNucleiFixture,
@@ -103,7 +101,7 @@ server.tool(
 
 server.tool(
   "sensor_health",
-  "Show Nuclei, Security Onion, OpenAnt, external ingest, CISA SCuBA, Purple Knight, and Forest Druid status.",
+  "Show status for all sensors (Nuclei, Security Onion, OpenAnt, external ingest, and every registered report sensor).",
   async () => text(sensorHealth()),
 );
 
@@ -146,33 +144,14 @@ server.tool(
 );
 
 server.tool(
-  "ingest_scuba",
-  "Ingest a CISA SCuBA ScubaGear (M365) ScubaResults.json from an allowlisted path. Failing SHALL/SHOULD policies become control gaps. No live tenant assessment is run.",
+  "ingest_report",
+  "Ingest a report from any registered report sensor from an allowlisted path. sensor is one of: scuba (SCuBA M365), scubagoggles (Google Workspace), purple_knight (AD IOEs/IOCs), forest_druid (Tier 0 paths), bloodhound (AD attack paths), prowler (cloud CSPM), vuln_scanner (Nessus/OpenVAS/Qualys), scap (OpenSCAP/CIS-CAT), trivy (containers), sca (OSV dependencies), iac (Checkov/tfsec), secrets (Gitleaks). Findings map to CIS/NIST/ISO controls. No live systems are queried.",
   {
     engagementId: z.string(),
+    sensor: z.string(),
     reportPath: z.string(),
   },
-  async (args) => text(ingestScubaReport(args.engagementId, args.reportPath)),
-);
-
-server.tool(
-  "ingest_purple_knight",
-  "Ingest a Semperis Purple Knight indicator export (CSV checklist or JSON) from an allowlisted path. Failed Active Directory / Entra ID indicators of exposure and compromise become control gaps. No live directory is queried.",
-  {
-    engagementId: z.string(),
-    reportPath: z.string(),
-  },
-  async (args) => text(ingestPurpleKnightReport(args.engagementId, args.reportPath)),
-);
-
-server.tool(
-  "ingest_forest_druid",
-  "Ingest a Semperis Forest Druid Tier 0 attack-path export (CSV or JSON) from an allowlisted path. Non-Tier 0 principals with privilege-escalation paths into Tier 0 become control gaps. No live directory is queried.",
-  {
-    engagementId: z.string(),
-    reportPath: z.string(),
-  },
-  async (args) => text(ingestForestDruidReport(args.engagementId, args.reportPath)),
+  async (args) => text(ingestReport(args.engagementId, args.sensor, args.reportPath)),
 );
 
 server.tool(
