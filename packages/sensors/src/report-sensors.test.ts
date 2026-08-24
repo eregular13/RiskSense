@@ -1,15 +1,24 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
+  cisCoverage,
   getReportSensor,
+  parseAssetInventory,
+  parseAttestation,
+  parseBackup,
   parseBloodHound,
+  parseEdr,
   parseIac,
+  parseNetDevice,
+  parsePentest,
   parseProwler,
   parseSca,
   parseScap,
   parseScubaGoggles,
   parseSecrets,
+  parseTraining,
   parseTrivy,
+  parseVendorRisk,
   parseVulnScanner,
   REPORT_SENSORS,
 } from "./index";
@@ -110,6 +119,81 @@ describe("bloodhound sensor", () => {
     expect(findings).toHaveLength(5);
     expect(findings.find((f) => f.title.includes("GenericAll"))?.severity).toBe("critical");
     expect(findings.every((f) => f.mappedControls[0].iso === "A.8.2")).toBe(true);
+  });
+});
+
+describe("control attestation sensor (blind-spot filler)", () => {
+  it("turns not-met/partial safeguards into gaps mapped to the row's own control", () => {
+    const { findings, summary } = parseAttestation(read("lab/fixtures/attestation/cis-self-assessment.csv"), ctx("x"));
+    expect(summary).toMatchObject({ gaps: 14, met: 2, safeguards: 16 });
+    const ir = findings.find((f) => f.title.startsWith("17.1"));
+    expect(ir?.mappedControls[0]).toMatchObject({ cis: "CIS 17.1", nist: "RS.MA-01" });
+    const pentest = findings.find((f) => f.title.startsWith("18.1"));
+    expect(pentest?.mappedControls[0].cis).toBe("CIS 18.1");
+  });
+
+  it("fails loudly on unrecognized input", () => {
+    expect(() => parseAttestation("a,b\n1,2\n", ctx("x"))).toThrow(/not a recognized/i);
+  });
+});
+
+describe("blind-spot technical sensors", () => {
+  it("asset inventory flags unmanaged/unauthorized assets (Control 1)", () => {
+    const { findings } = parseAssetInventory(read("lab/fixtures/asset-inventory/asset-inventory.csv"), ctx("x"));
+    expect(findings).toHaveLength(3);
+    expect(findings.find((f) => f.title.includes("rogue-ap-01"))?.severity).toBe("high");
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 1.1")).toBe(true);
+  });
+
+  it("backup flags failing/unencrypted/untested systems (Control 11)", () => {
+    const { findings, summary } = parseBackup(read("lab/fixtures/backup/backup-report.csv"), ctx("x"));
+    expect(summary).toMatchObject({ systems: 5, atRisk: 4 });
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 11.1")).toBe(true);
+  });
+
+  it("edr flags detections and coverage gaps (Control 10)", () => {
+    const { findings, summary } = parseEdr(read("lab/fixtures/edr/edr-detections.csv"), ctx("x"));
+    expect(summary).toMatchObject({ endpoints: 4, detections: 2 });
+    expect(findings).toHaveLength(3);
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 10.7")).toBe(true);
+  });
+
+  it("network device audit flags failed checks (Control 12)", () => {
+    const { findings } = parseNetDevice(read("lab/fixtures/netdevice/network-device-audit.csv"), ctx("x"));
+    expect(findings).toHaveLength(3);
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 12.4")).toBe(true);
+  });
+
+  it("vendor risk flags providers below threshold (Control 15)", () => {
+    const { findings } = parseVendorRisk(read("lab/fixtures/vendor-risk/vendor-ratings.csv"), ctx("x"));
+    expect(findings).toHaveLength(3); // D, F, C (B excluded)
+    expect(findings.find((f) => f.title.includes("MailChimp"))?.severity).toBe("critical");
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 15.1")).toBe(true);
+  });
+
+  it("training flags incomplete/overdue/phish-failed users (Control 14)", () => {
+    const { findings } = parseTraining(read("lab/fixtures/training/awareness-training.csv"), ctx("x"));
+    expect(findings).toHaveLength(3);
+    expect(findings.find((f) => f.title.includes("bwong"))?.severity).toBe("high");
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 14.1")).toBe(true);
+  });
+
+  it("pentest flags open findings (Control 18)", () => {
+    const { findings, summary } = parsePentest(read("lab/fixtures/pentest/pentest-findings.csv"), ctx("x"));
+    expect(summary).toMatchObject({ findings: 4, open: 3 });
+    expect(findings.find((f) => f.title.includes("SQL injection"))?.severity).toBe("critical");
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 18.1")).toBe(true);
+  });
+});
+
+describe("CIS v8.1 coverage", () => {
+  it("covers all 18 controls with at least one sensor (no blind spots)", () => {
+    const coverage = cisCoverage();
+    expect(coverage.totalControls).toBe(18);
+    expect(coverage.totalSafeguards).toBe(153);
+    const blindSpots = coverage.controls.filter((c) => !c.covered).map((c) => c.control);
+    expect(blindSpots).toEqual([]);
+    expect(coverage.coveredControls).toBe(18);
   });
 });
 

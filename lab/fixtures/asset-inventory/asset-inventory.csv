@@ -1,0 +1,6 @@
+Asset,IP,Type,Status,Owner
+ws-finance-07,10.0.2.7,Workstation,unmanaged,Finance
+rogue-ap-01,10.0.9.31,Access Point,unauthorized,Unknown
+srv-legacy-02,10.0.1.12,Server,unmanaged,IT
+printer-hp-14,10.0.3.14,Printer,managed,Facilities
+laptop-ceo,10.0.4.2,Laptop,managed,Exec

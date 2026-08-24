@@ -53,4 +53,5 @@ export const secretsSensor: ReportSensor = {
   fixture: "lab/fixtures/secrets/gitleaks-report.json",
   parse: parseSecrets,
   summaryMessage: (s) => `Secret scanning: ${s.secrets} exposed secrets`,
+  cisControls: ["5", "16"],
 };

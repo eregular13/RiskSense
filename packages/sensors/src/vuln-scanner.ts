@@ -59,4 +59,5 @@ export const vulnScannerSensor: ReportSensor = {
   fixture: "lab/fixtures/vuln-scanner/nessus-scan.csv",
   parse: parseVulnScanner,
   summaryMessage: (s) => `Vulnerability scan: ${s.vulnerabilities} vulnerabilities ingested`,
+  cisControls: ["7"],
 };

@@ -1,7 +1,13 @@
 import type { ReportSensor } from "./ingest";
+import { assetInventorySensor } from "./asset-inventory";
+import { attestationSensor } from "./attestation";
+import { backupSensor } from "./backup";
 import { bloodhoundSensor } from "./bloodhound";
+import { edrSensor } from "./edr";
 import { forestDruidHealth, parseForestDruid } from "./forest-druid";
 import { iacSensor } from "./iac";
+import { netDeviceSensor } from "./netdevice";
+import { pentestSensor } from "./pentest";
 import { prowlerSensor } from "./prowler";
 import { purpleKnightHealth, parsePurpleKnight } from "./purple-knight";
 import { scaSensor } from "./sca";
@@ -9,7 +15,9 @@ import { scapSensor } from "./scap";
 import { scubaHealth, parseScubaResults } from "./scuba";
 import { scubaGogglesSensor } from "./scubagoggles";
 import { secretsSensor } from "./secrets";
+import { trainingSensor } from "./training";
 import { trivySensor } from "./trivy";
+import { vendorRiskSensor } from "./vendor-risk";
 import { vulnScannerSensor } from "./vuln-scanner";
 
 // The three original report sensors, adapted to the registry descriptor so the
@@ -26,6 +34,7 @@ const scubaSensor: ReportSensor = {
   },
   summaryMessage: (s) =>
     `SCuBA ${s.tenant}: ${s.failures} fail, ${s.warnings} warn, ${s.passes} pass across ${s.policies} policies`,
+  cisControls: ["3", "4", "6", "9"],
 };
 
 const purpleKnightSensor: ReportSensor = {
@@ -39,6 +48,7 @@ const purpleKnightSensor: ReportSensor = {
   },
   summaryMessage: (s) =>
     `Purple Knight ${s.forest}: ${s.failed} failed (${s.iocs} IOC), ${s.passed} passed across ${s.indicators} indicators`,
+  cisControls: ["4", "5", "6", "8"],
 };
 
 const forestDruidSensor: ReportSensor = {
@@ -52,6 +62,7 @@ const forestDruidSensor: ReportSensor = {
   },
   summaryMessage: (s) =>
     `Forest Druid ${s.forest}: ${s.risky} risky Tier 0 path(s), ${s.approved} approved across ${s.paths} relationships`,
+  cisControls: ["5", "6"],
 };
 
 export const REPORT_SENSORS: ReportSensor[] = [
@@ -67,6 +78,15 @@ export const REPORT_SENSORS: ReportSensor[] = [
   secretsSensor,
   scubaGogglesSensor,
   bloodhoundSensor,
+  // CIS v8.1 blind-spot coverage
+  attestationSensor,
+  assetInventorySensor,
+  backupSensor,
+  edrSensor,
+  netDeviceSensor,
+  vendorRiskSensor,
+  trainingSensor,
+  pentestSensor,
 ];
 
 export function getReportSensor(id: string): ReportSensor | undefined {

@@ -84,4 +84,5 @@ export const prowlerSensor: ReportSensor = {
   fixture: "lab/fixtures/prowler/prowler-findings.csv",
   parse: parseProwler,
   summaryMessage: (s) => `Prowler: ${s.failed} failed, ${s.passed} passed across ${s.checks} cloud checks`,
+  cisControls: ["3", "4", "6", "8", "12"],
 };

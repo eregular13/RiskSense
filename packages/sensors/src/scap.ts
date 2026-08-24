@@ -77,4 +77,5 @@ export const scapSensor: ReportSensor = {
   fixture: "lab/fixtures/scap/cis-cat-results.csv",
   parse: parseScap,
   summaryMessage: (s) => `SCAP/CIS benchmark: ${s.failed} failed, ${s.passed} passed across ${s.rules} rules`,
+  cisControls: ["3", "4", "6", "8"],
 };

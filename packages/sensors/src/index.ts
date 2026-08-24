@@ -44,6 +44,15 @@ export {
   type ReportSensor,
 } from "./ingest";
 export { REPORT_SENSORS, getReportSensor } from "./registry";
+export { cisCoverage, CIS_CONTROLS, type CisCoverage } from "./cis-coverage";
+export { parseAttestation } from "./attestation";
+export { parseAssetInventory } from "./asset-inventory";
+export { parseBackup } from "./backup";
+export { parseEdr } from "./edr";
+export { parseNetDevice } from "./netdevice";
+export { parseVendorRisk } from "./vendor-risk";
+export { parseTraining } from "./training";
+export { parsePentest } from "./pentest";
 export { parseProwler } from "./prowler";
 export { parseVulnScanner } from "./vuln-scanner";
 export { parseScap } from "./scap";

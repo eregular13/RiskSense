@@ -123,3 +123,77 @@ export const CONTAINER_SECURITY: MappedControl = {
   rationale: "A container image carries a known vulnerability or insecure configuration.",
   treatment: "Rebuild on a patched base image, remove the misconfiguration, and gate images in CI before release.",
 };
+
+// --- Controls added to close CIS v8.1 blind spots (Controls 1, 10, 11, 12, 14, 15, 17, 18) ---
+
+export const ASSET_INVENTORY: MappedControl = {
+  cis: "CIS 1.1",
+  nist: "ID.AM-01",
+  iso: "A.5.9",
+  title: "Enterprise asset inventory",
+  rationale: "An enterprise asset is unmanaged, unauthorized, or missing from the authoritative inventory.",
+  treatment: "Add the asset to the inventory and assign an owner, or remove/authorize the unmanaged device.",
+};
+
+export const DATA_RECOVERY: MappedControl = {
+  cis: "CIS 11.1",
+  nist: "PR.DS-11",
+  iso: "A.8.13",
+  title: "Data backup and recovery",
+  rationale: "A system's backup is missing, failing, unencrypted, or has never been recovery-tested.",
+  treatment: "Restore automated, encrypted backups on the required schedule and validate recovery with periodic restore tests.",
+};
+
+export const ENDPOINT_PROTECTION: MappedControl = {
+  cis: "CIS 10.7",
+  nist: "DE.CM-01",
+  iso: "A.8.7",
+  title: "Endpoint detection and response",
+  rationale: "An endpoint shows a malware/behavioral detection or lacks managed EDR coverage.",
+  treatment: "Contain the endpoint, remediate the detection, and ensure managed EDR coverage across all assets.",
+};
+
+export const NETWORK_DEVICE_MGMT: MappedControl = {
+  cis: "CIS 12.4",
+  nist: "PR.PS-01",
+  iso: "A.8.20",
+  title: "Secure network device configuration",
+  rationale: "A network device configuration deviates from the secure/hardened baseline.",
+  treatment: "Apply the hardened device configuration baseline, manage changes, and re-audit the device.",
+};
+
+export const SECURITY_AWARENESS: MappedControl = {
+  cis: "CIS 14.1",
+  nist: "PR.AT-01",
+  iso: "A.6.3",
+  title: "Security awareness and training",
+  rationale: "Personnel have not completed required security awareness training or failed phishing simulations.",
+  treatment: "Assign and track role-based awareness training to completion and remediate repeat phishing failures.",
+};
+
+export const SERVICE_PROVIDER_MGMT: MappedControl = {
+  cis: "CIS 15.1",
+  nist: "GV.SC-07",
+  iso: "A.5.19",
+  title: "Service provider management",
+  rationale: "A third-party service provider carries elevated risk or lacks required security assurances.",
+  treatment: "Review the provider's security rating and contractual assurances; remediate or offboard high-risk vendors.",
+};
+
+export const INCIDENT_RESPONSE: MappedControl = {
+  cis: "CIS 17.1",
+  nist: "RS.MA-01",
+  iso: "A.5.24",
+  title: "Incident response management",
+  rationale: "An incident-response process, role assignment, or capability is missing or untested.",
+  treatment: "Document and assign incident-response roles, maintain contacts, and exercise the plan regularly.",
+};
+
+export const PENETRATION_TESTING: MappedControl = {
+  cis: "CIS 18.1",
+  nist: "ID.IM-02",
+  iso: "A.8.29",
+  title: "Penetration testing and remediation",
+  rationale: "A penetration-test finding is open, or a recurring penetration-testing program is not established.",
+  treatment: "Remediate the finding within SLA and maintain a recurring internal/external penetration-testing program.",
+};

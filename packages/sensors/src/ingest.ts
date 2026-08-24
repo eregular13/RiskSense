@@ -1,5 +1,5 @@
 import type { Finding, Severity } from "@senseready/schema";
-import { newId, nowIso, redact } from "./util";
+import { newId, nowIso, parseCsvRecords, parseJsonRecords, redact, stripBom } from "./util";
 
 export type IngestContext = { engagementId: string; artifactPath: string };
 export type IngestSummary = Record<string, number | string>;
@@ -20,7 +20,20 @@ export type ReportSensor = {
   fixture: string;
   parse: (raw: string, ctx: IngestContext) => IngestResult;
   summaryMessage: (summary: IngestSummary) => string;
+  /** CIS Controls v8.1 control numbers this sensor can produce evidence for (for the coverage report). */
+  cisControls?: string[];
 };
+
+/** Auto-detect CSV vs JSON and return records keyed by lowercased header/field. */
+export function parseRecords(
+  raw: string,
+  options: { jsonKeys: string[]; headerHints: string[] },
+): Record<string, string>[] {
+  const trimmed = stripBom(raw.trim());
+  return trimmed.startsWith("{") || trimmed.startsWith("[")
+    ? parseJsonRecords(raw, options.jsonKeys)
+    : parseCsvRecords(raw, { headerHints: options.headerHints });
+}
 
 export function buildFinding(input: {
   ctx: IngestContext;
