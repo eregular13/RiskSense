@@ -46,6 +46,42 @@ describe("mapFinding", () => {
   });
 });
 
+describe("control bucketing determinism", () => {
+  const controlA = {
+    cis: "CIS 6.5",
+    nist: "PR.AA-03",
+    iso: "A.8.5",
+    title: "Cloud identity and MFA baseline",
+    rationale: "r1",
+    treatment: "t1",
+  };
+  const controlB = { ...controlA, title: "Hybrid identity hardening", rationale: "r2", treatment: "t2" };
+
+  it("keeps controls with the same CIS/NIST/ISO triple but different titles separate", () => {
+    const findings = applyMappings([
+      finding({ id: "s1", source: "scuba", severity: "high", mappedControls: [controlA] }),
+      finding({ id: "p1", source: "purple_knight", severity: "high", mappedControls: [controlB] }),
+    ]);
+    const plan = buildGrcPlan("e1", findings);
+    expect(plan.summary.controlCount).toBe(2);
+    expect(plan.controls.map((control) => control.title).sort()).toEqual([
+      "Cloud identity and MFA baseline",
+      "Hybrid identity hardening",
+    ]);
+  });
+
+  it("merges findings that map to the identical control and keeps the worst severity", () => {
+    const findings = applyMappings([
+      finding({ id: "f1", source: "forest_druid", severity: "critical", mappedControls: [controlA] }),
+      finding({ id: "f2", source: "forest_druid", severity: "high", mappedControls: [controlA] }),
+    ]);
+    const plan = buildGrcPlan("e1", findings);
+    expect(plan.summary.controlCount).toBe(1);
+    expect(plan.controls[0]?.findingCount).toBe(2);
+    expect(plan.controls[0]?.highestSeverity).toBe("critical");
+  });
+});
+
 describe("buildGrcPlan", () => {
   it("creates risks, nonconformities, evidence, and treatments", () => {
     const findings = applyMappings([

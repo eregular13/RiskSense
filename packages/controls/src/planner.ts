@@ -56,8 +56,12 @@ function normalizeCwe(value: string): string {
   return upper;
 }
 
+// Include the title so two controls that share a CIS/NIST/ISO triple but mean
+// different things (e.g. a SCuBA M365 identity control vs. a Purple Knight
+// hybrid-AD one) do not silently merge into one bucket whose displayed
+// title/treatment then depends on finding ordering.
 function controlKey(control: MappedControl): string {
-  return `${control.iso}|${control.cis}|${control.nist}`;
+  return `${control.iso}|${control.cis}|${control.nist}|${control.title}`;
 }
 
 export function mapFinding(finding: Finding): MappedControl[] {
