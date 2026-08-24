@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import type { Engagement, Finding, MappedControl, SensorHealth, Severity } from "@senseready/schema";
 import { assertRepoInScope, assertRepoScope } from "./scope";
-import { newId, nowIso, redact } from "./util";
+import { newId, nowIso, redact, stripBom } from "./util";
 
 export function scubaHealth(): SensorHealth {
   return {
@@ -44,7 +44,11 @@ export function parseScubaResults(
   engagementId: string,
   artifactPath: string,
 ): { findings: Finding[]; artifactPath: string; summary: ScubaSummary } {
-  const parsed = JSON.parse(raw) as Record<string, unknown>;
+  // ScubaGear runs under PowerShell and frequently emits UTF-8 with a BOM.
+  const parsed = JSON.parse(stripBom(raw.trim())) as Record<string, unknown>;
+  if (!parsed || typeof parsed !== "object" || !(parsed.Results ?? parsed.results)) {
+    throw new Error("Not a recognized ScubaGear ScubaResults.json: missing a 'Results' object.");
+  }
   const tenant = extractTenant(parsed);
   const controls = extractControls(parsed);
 
@@ -163,6 +167,9 @@ function controlToFinding(
   };
 }
 
+// Baseline-policy gaps are configuration exposures, not actively-exploited
+// vulnerabilities, so severity intentionally tops out at "high" for a failing
+// SHALL (rather than "critical"). Warnings map to "low".
 function severityFor(result: string, criticality: string): Severity {
   const crit = criticality.toLowerCase();
   if (result.toLowerCase() === "fail") {

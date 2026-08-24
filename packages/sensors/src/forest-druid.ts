@@ -1,8 +1,15 @@
 import fs from "node:fs";
 import type { Engagement, Finding, MappedControl, SensorHealth, Severity } from "@senseready/schema";
 import { assertRepoInScope, assertRepoScope } from "./scope";
-import { parseCsv } from "./purple-knight";
-import { newId, nowIso, redact } from "./util";
+import {
+  fieldGetter,
+  newId,
+  nowIso,
+  parseCsvRecords,
+  parseJsonRecords,
+  redact,
+  stripBom,
+} from "./util";
 
 export function forestDruidHealth(): SensorHealth {
   return {
@@ -45,17 +52,24 @@ export function parseForestDruid(
   engagementId: string,
   artifactPath: string,
 ): { findings: Finding[]; artifactPath: string; summary: ForestDruidSummary } {
-  const trimmed = raw.trim();
-  const rows = trimmed.startsWith("{") || trimmed.startsWith("[") ? parseJson(trimmed) : parseCsv(trimmed);
+  const trimmed = stripBom(raw.trim());
+  const rows =
+    trimmed.startsWith("{") || trimmed.startsWith("[")
+      ? parseJsonRecords(raw, ["paths", "relationships", "results", "findings", "items", "edges"])
+      : parseCsvRecords(raw, {
+          headerHints: ["principal", "source", "object", "target", "relationship", "edge"],
+        });
 
   let risky = 0;
   let approved = 0;
+  let recognized = 0;
   let forest = "Active Directory";
   const findings: Finding[] = [];
 
   for (const row of rows) {
     const path = normalizePath(row);
     if (!path) continue;
+    recognized += 1;
     if (path.forest) forest = path.forest;
 
     if (path.disposition === "approved") {
@@ -64,6 +78,12 @@ export function parseForestDruid(
     }
     risky += 1;
     findings.push(pathToFinding(path, engagementId, artifactPath));
+  }
+
+  if (rows.length > 0 && recognized === 0) {
+    throw new Error(
+      "Not a recognized Forest Druid export: 'Principal' and 'Target' columns/fields are required.",
+    );
   }
 
   return {
@@ -85,13 +105,7 @@ type Tier0Path = {
 };
 
 function normalizePath(record: Record<string, string>): Tier0Path | null {
-  const get = (...keys: string[]): string => {
-    for (const key of keys) {
-      const value = record[key.toLowerCase()];
-      if (value !== undefined && value !== "") return value;
-    }
-    return "";
-  };
+  const get = fieldGetter(record);
 
   const principal = get("principal", "source", "object", "name", "from", "source object");
   const target = get("target", "tier 0 asset", "tier0 asset", "to", "target object", "destination");
@@ -163,7 +177,7 @@ function pathToFinding(path: Tier0Path, engagementId: string, artifactPath: stri
     severity,
     title: `${path.principal} → ${edgeLabel} → ${path.target} (Tier 0)`,
     description: description.trim(),
-    asset: `${path.forest} · Tier 0`,
+    asset: `${path.forest || "Active Directory"} · Tier 0`,
     cwe: [],
     cve: [],
     tags: [
@@ -226,25 +240,4 @@ export function mapForestDruidControl(edge: string): MappedControl {
   return CREDENTIAL_EDGES.has(edge.trim().toLowerCase())
     ? FOREST_DRUID_CREDENTIAL_CONTROL
     : FOREST_DRUID_TIER0_CONTROL;
-}
-
-function parseJson(raw: string): Record<string, string>[] {
-  const parsed = JSON.parse(raw) as unknown;
-  const rows = Array.isArray(parsed) ? parsed : extractArray(parsed as Record<string, unknown>);
-  return rows
-    .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
-    .map((row) => {
-      const out: Record<string, string> = {};
-      for (const [key, value] of Object.entries(row)) {
-        out[key.toLowerCase()] = value == null ? "" : String(value);
-      }
-      return out;
-    });
-}
-
-function extractArray(obj: Record<string, unknown>): unknown[] {
-  for (const key of ["paths", "relationships", "results", "findings", "items", "edges"]) {
-    if (Array.isArray(obj[key])) return obj[key] as unknown[];
-  }
-  return [];
 }

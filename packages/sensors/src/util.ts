@@ -49,3 +49,126 @@ export function normalizeSeverity(value: unknown): "critical" | "high" | "medium
   if (raw === "informational") return "info";
   return "info";
 }
+
+/** Strip a leading UTF-8 byte-order mark (common in Windows/PowerShell exports). */
+export function stripBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+/**
+ * Build a case-insensitive field accessor over a record with lowercased keys.
+ * Returns the first non-empty value among the provided aliases.
+ */
+export function fieldGetter(record: Record<string, string>): (...keys: string[]) => string {
+  return (...keys: string[]) => {
+    for (const key of keys) {
+      const value = record[key.toLowerCase()];
+      if (value !== undefined && value !== "") return value;
+    }
+    return "";
+  };
+}
+
+/** Minimal RFC 4180 CSV tokenizer (quoted fields, "" escaping, embedded commas/newlines). */
+export function parseCsvRows(text: string): string[][] {
+  const normalized = stripBom(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const rows: string[][] = [];
+  let field = "";
+  let row: string[] = [];
+  let inQuotes = false;
+  const pushField = () => {
+    row.push(field);
+    field = "";
+  };
+  const pushRow = () => {
+    pushField();
+    rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < normalized.length; i += 1) {
+    const char = normalized[i];
+    if (inQuotes) {
+      if (char === '"') {
+        if (normalized[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += char;
+      }
+    } else if (char === '"') {
+      inQuotes = true;
+    } else if (char === ",") {
+      pushField();
+    } else if (char === "\n") {
+      pushRow();
+    } else {
+      field += char;
+    }
+  }
+  if (field !== "" || row.length) pushRow();
+  return rows;
+}
+
+/**
+ * Parse CSV into records keyed by lowercased header. When `headerHints` are
+ * given, leading preamble/title rows (common in Excel/tool exports) are skipped
+ * until a row containing one of the hint column names is found.
+ */
+export function parseCsvRecords(
+  text: string,
+  options?: { headerHints?: string[] },
+): Record<string, string>[] {
+  const rows = parseCsvRows(text).filter((cells) => cells.some((cell) => cell.trim() !== ""));
+  if (!rows.length) return [];
+  const headerIndex = findHeaderIndex(rows, options?.headerHints);
+  const headers = rows[headerIndex]!.map((header) => header.trim().toLowerCase());
+  return rows.slice(headerIndex + 1).map((cells) => {
+    const record: Record<string, string> = {};
+    headers.forEach((header, index) => {
+      record[header] = (cells[index] ?? "").trim();
+    });
+    return record;
+  });
+}
+
+function findHeaderIndex(rows: string[][], hints?: string[]): number {
+  if (hints && hints.length) {
+    const wanted = hints.map((hint) => hint.toLowerCase());
+    for (let i = 0; i < rows.length; i += 1) {
+      const cells = rows[i]!.map((cell) => cell.trim().toLowerCase());
+      if (wanted.some((hint) => cells.includes(hint))) return i;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Parse a JSON document (array, or object holding an array under one of
+ * `arrayKeys`) into records with lowercased string values.
+ */
+export function parseJsonRecords(raw: string, arrayKeys: string[]): Record<string, string>[] {
+  const parsed = JSON.parse(stripBom(raw.trim())) as unknown;
+  const rows = Array.isArray(parsed) ? parsed : extractJsonArray(parsed, arrayKeys);
+  return rows
+    .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
+    .map((row) => {
+      const out: Record<string, string> = {};
+      for (const [key, value] of Object.entries(row)) {
+        out[key.toLowerCase()] = value == null ? "" : String(value);
+      }
+      return out;
+    });
+}
+
+function extractJsonArray(parsed: unknown, arrayKeys: string[]): unknown[] {
+  if (!parsed || typeof parsed !== "object") return [];
+  const obj = parsed as Record<string, unknown>;
+  for (const key of arrayKeys) {
+    if (Array.isArray(obj[key])) return obj[key] as unknown[];
+  }
+  return [];
+}

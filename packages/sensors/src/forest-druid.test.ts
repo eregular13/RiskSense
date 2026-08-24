@@ -74,6 +74,10 @@ describe("forest druid ingest", () => {
     expect(summary).toMatchObject({ risky: 1, approved: 1 });
   });
 
+  it("fails loudly when Principal/Target columns are absent", () => {
+    expect(() => parseForestDruid("Foo,Bar\n1,2\n", "eng_test", "x.csv")).toThrow(/not a recognized/i);
+  });
+
   it("rejects reports outside the allowlisted repo paths", () => {
     expect(() =>
       ingestForestDruid({

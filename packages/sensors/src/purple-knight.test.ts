@@ -81,6 +81,10 @@ describe("purple knight ingest", () => {
     expect(mapPurpleKnightControl("Some New Category").title).toMatch(/secure configuration baseline/i);
   });
 
+  it("fails loudly when no Indicator column is present", () => {
+    expect(() => parsePurpleKnight("Foo,Bar\n1,2\n", "eng_test", "x.csv")).toThrow(/not a recognized/i);
+  });
+
   it("rejects reports outside the allowlisted repo paths", () => {
     expect(() =>
       ingestPurpleKnight({

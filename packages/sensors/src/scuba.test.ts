@@ -68,6 +68,16 @@ describe("scuba ingest", () => {
     expect(dmarc?.description).toContain("p=none");
   });
 
+  it("tolerates a UTF-8 BOM (ScubaGear runs under PowerShell)", () => {
+    const raw = "\uFEFF" + fs.readFileSync(reportPath, "utf8");
+    const { findings } = parseScubaResults(raw, "eng_test", reportPath);
+    expect(findings).toHaveLength(7);
+  });
+
+  it("fails loudly on JSON that is not a ScubaResults document", () => {
+    expect(() => parseScubaResults('{"foo":"bar"}', "eng_test", "x.json")).toThrow(/not a recognized/i);
+  });
+
   it("rejects reports outside the allowlisted repo paths", () => {
     expect(() =>
       ingestScuba({

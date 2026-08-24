@@ -1,7 +1,15 @@
 import fs from "node:fs";
 import type { Engagement, Finding, MappedControl, SensorHealth, Severity } from "@senseready/schema";
 import { assertRepoInScope, assertRepoScope } from "./scope";
-import { newId, nowIso, redact } from "./util";
+import {
+  fieldGetter,
+  newId,
+  nowIso,
+  parseCsvRecords,
+  parseJsonRecords,
+  redact,
+  stripBom,
+} from "./util";
 
 export function purpleKnightHealth(): SensorHealth {
   return {
@@ -46,18 +54,23 @@ export function parsePurpleKnight(
   engagementId: string,
   artifactPath: string,
 ): { findings: Finding[]; artifactPath: string; summary: PurpleKnightSummary } {
-  const trimmed = raw.trim();
-  const records = trimmed.startsWith("{") || trimmed.startsWith("[") ? parseJson(trimmed) : parseCsv(trimmed);
+  const trimmed = stripBom(raw.trim());
+  const records =
+    trimmed.startsWith("{") || trimmed.startsWith("[")
+      ? parseJsonRecords(raw, ["indicators", "findings", "results", "items"])
+      : parseCsvRecords(raw, { headerHints: ["indicator", "indicator name", "name", "category", "severity"] });
 
   let failed = 0;
   let passed = 0;
   let iocs = 0;
+  let recognized = 0;
   let forest = "Active Directory";
   const findings: Finding[] = [];
 
   for (const record of records) {
     const indicator = normalizeIndicator(record);
     if (!indicator) continue;
+    recognized += 1;
     if (indicator.forest) forest = indicator.forest;
 
     if (indicator.status === "passed") {
@@ -68,6 +81,12 @@ export function parsePurpleKnight(
     failed += 1;
     if (indicator.type === "ioc") iocs += 1;
     findings.push(indicatorToFinding(indicator, engagementId, artifactPath));
+  }
+
+  if (records.length > 0 && recognized === 0) {
+    throw new Error(
+      "Not a recognized Purple Knight export: expected an 'Indicator' (or 'Name') column/field.",
+    );
   }
 
   return {
@@ -91,13 +110,7 @@ type PkIndicator = {
 };
 
 function normalizeIndicator(record: Record<string, string>): PkIndicator | null {
-  const get = (...keys: string[]): string => {
-    for (const key of keys) {
-      const value = record[key.toLowerCase()];
-      if (value !== undefined && value !== "") return value;
-    }
-    return "";
-  };
+  const get = fieldGetter(record);
 
   const name = get("indicator", "indicator name", "name", "title", "check");
   if (!name) return null;
@@ -145,7 +158,7 @@ function indicatorToFinding(
     severity,
     title: indicator.name,
     description: description.trim(),
-    asset: `${indicator.forest} · ${indicator.category}`,
+    asset: [indicator.forest || "Active Directory", indicator.category].filter(Boolean).join(" · "),
     cwe: [],
     cve: [],
     tags: [
@@ -258,7 +271,7 @@ export const PURPLE_KNIGHT_FALLBACK_CONTROL: MappedControl = {
   cis: "CIS 4.1",
   nist: "PR.PS-01",
   iso: "A.8.9",
-  title: "Secure configuration baseline",
+  title: "Active Directory secure configuration baseline",
   rationale: "A Purple Knight indicator is below the secure baseline.",
   treatment:
     "Apply the recommended remediation for the flagged indicator and re-run Purple Knight to confirm.",
@@ -281,82 +294,4 @@ function categoryKey(category: string): string {
   }
   if (value.includes("okta")) return "okta";
   return value.trim();
-}
-
-function parseJson(raw: string): Record<string, string>[] {
-  const parsed = JSON.parse(raw) as unknown;
-  const rows = Array.isArray(parsed)
-    ? parsed
-    : extractArray(parsed as Record<string, unknown>);
-  return rows
-    .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
-    .map((row) => {
-      const out: Record<string, string> = {};
-      for (const [key, value] of Object.entries(row)) {
-        out[key.toLowerCase()] = value == null ? "" : String(value);
-      }
-      return out;
-    });
-}
-
-function extractArray(obj: Record<string, unknown>): unknown[] {
-  for (const key of ["indicators", "findings", "results", "items"]) {
-    if (Array.isArray(obj[key])) return obj[key] as unknown[];
-  }
-  return [];
-}
-
-/** Minimal RFC 4180 CSV parser (handles quoted fields, embedded commas/newlines, and "" escaping). */
-export function parseCsv(text: string): Record<string, string>[] {
-  const rows: string[][] = [];
-  let field = "";
-  let row: string[] = [];
-  let inQuotes = false;
-  const pushField = () => {
-    row.push(field);
-    field = "";
-  };
-  const pushRow = () => {
-    pushField();
-    rows.push(row);
-    row = [];
-  };
-
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    if (inQuotes) {
-      if (char === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i += 1;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += char;
-      }
-    } else if (char === '"') {
-      inQuotes = true;
-    } else if (char === ",") {
-      pushField();
-    } else if (char === "\n") {
-      pushRow();
-    } else if (char === "\r") {
-      // ignore; handled by the following \n
-    } else {
-      field += char;
-    }
-  }
-  if (field !== "" || row.length) pushRow();
-
-  const dataRows = rows.filter((cells) => cells.some((cell) => cell.trim() !== ""));
-  if (!dataRows.length) return [];
-  const headers = dataRows[0]!.map((header) => header.trim().toLowerCase());
-  return dataRows.slice(1).map((cells) => {
-    const record: Record<string, string> = {};
-    headers.forEach((header, index) => {
-      record[header] = (cells[index] ?? "").trim();
-    });
-    return record;
-  });
 }
