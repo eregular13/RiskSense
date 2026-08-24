@@ -17,6 +17,10 @@ export function proxy(req: NextRequest) {
   if (!key) return NextResponse.next();
 
   const { pathname } = req.nextUrl;
+  // Never gate framework internals (RSC/HMR/dev overlay) or public paths.
+  if (pathname.startsWith("/_next") || pathname.startsWith("/__next")) {
+    return NextResponse.next();
+  }
   if (PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
     return NextResponse.next();
   }
@@ -37,5 +41,7 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Run on everything except framework internals and static assets. API and page
+  // gating happens inside proxy(); _next is additionally guarded there for HMR.
+  matcher: ["/((?!_next|favicon.ico|.*\\.(?:png|jpe?g|svg|ico|webp|css|js|woff2?)$).*)"],
 };
