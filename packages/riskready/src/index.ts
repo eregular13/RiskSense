@@ -14,12 +14,27 @@ export function riskReadyConfig(): RiskReadyConfig {
   };
 }
 
+const REMEDIATION_DAYS: Record<string, number> = {
+  critical: 30,
+  high: 60,
+  medium: 90,
+  low: 180,
+  info: 180,
+};
+
+function addDays(iso: string, days: number): string {
+  const date = new Date(iso);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function buildExportBundle(
   engagement: Engagement,
   plan: GrcPlan,
   options?: { dryRun?: boolean; organisationId?: string | null },
 ): ExportBundle {
   const organisationId = options?.organisationId ?? riskReadyConfig().organisationId;
+  const generatedAt = new Date().toISOString();
   const evidence = plan.evidence.map((item) => ({
     evidenceRef: item.id,
     title: item.title,
@@ -70,6 +85,31 @@ export function buildExportBundle(
     organisationId,
   }));
 
+  // POA&M: one Plan of Action & Milestones item per control gap (nonconformity),
+  // with a severity-driven scheduled completion date and remediation milestones.
+  const poamItems = plan.nonconformities.map((nc, index) => {
+    const due = addDays(generatedAt, REMEDIATION_DAYS[nc.severity] ?? 90);
+    return {
+      poamId: `POAM-SEN-${String(index + 1).padStart(3, "0")}`,
+      weakness: nc.control.title,
+      weaknessDescription: nc.evidence,
+      sourceOfWeakness: "SenseReady sensor assessment",
+      controlMapping: `${nc.control.iso} / ${nc.control.cis} / ${nc.control.nist}`,
+      severity: nc.severity,
+      recommendedRemediation: nc.control.treatment,
+      responsibleParty: "Unassigned",
+      status: "open",
+      identifiedAt: generatedAt.slice(0, 10),
+      scheduledCompletionDate: due,
+      milestones: [
+        { description: `Remediate: ${nc.control.treatment}`, targetDate: due },
+        { description: "Re-run the sensor and validate closure", targetDate: addDays(due, 14) },
+      ],
+      findingIds: nc.findingIds,
+      organisationId,
+    };
+  });
+
   const mcpProposals: ExportBundle["mcpProposals"] = [
     ...risks.map((risk) => ({
       tool: "propose_create_risk",
@@ -113,10 +153,24 @@ export function buildExportBundle(
         notes: item.notes,
       },
     })),
+    ...poamItems.map((item) => ({
+      tool: "propose_create_poam_item",
+      arguments: {
+        poamId: item.poamId,
+        weakness: item.weakness,
+        weaknessDescription: item.weaknessDescription,
+        controlMapping: item.controlMapping,
+        severity: item.severity,
+        recommendedRemediation: item.recommendedRemediation,
+        responsibleParty: item.responsibleParty,
+        status: item.status,
+        scheduledCompletionDate: item.scheduledCompletionDate,
+      },
+    })),
   ];
 
   return {
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     dryRun: options?.dryRun ?? true,
     engagement: {
       id: engagement.id,
@@ -128,6 +182,7 @@ export function buildExportBundle(
     risks,
     nonconformities,
     treatmentPlans,
+    poamItems,
     mcpProposals,
   };
 }
@@ -155,6 +210,7 @@ export async function postBundle(bundle: ExportBundle): Promise<{
       path: "/api/risks/treatment-plans",
       items: bundle.treatmentPlans,
     },
+    { collection: "poamItems", path: "/api/risks/poam-items", items: bundle.poamItems },
   ];
 
   const results: Array<{ collection: string; status: number; body: unknown }> = [];

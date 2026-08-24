@@ -119,4 +119,16 @@ describe("buildExportBundle", () => {
     expect(bundle.mcpProposals.some((item) => item.tool === "propose_create_evidence")).toBe(true);
     expect(JSON.stringify(bundle)).not.toMatch(/approve/i);
   });
+
+  it("emits a POA&M item per control gap with a scheduled completion date and milestones", () => {
+    const bundle = buildExportBundle(engagement, plan, { dryRun: true, organisationId: "org_1" });
+    expect(bundle.poamItems).toHaveLength(1);
+    const poam = bundle.poamItems[0] as Record<string, unknown>;
+    expect(poam.poamId).toBe("POAM-SEN-001");
+    expect(poam.status).toBe("open");
+    expect(poam.controlMapping).toBe("A.8.28 / CIS 16.12 / PR.PS-06");
+    expect(poam.scheduledCompletionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/); // critical -> 30 days out
+    expect(Array.isArray(poam.milestones)).toBe(true);
+    expect(bundle.mcpProposals.some((item) => item.tool === "propose_create_poam_item")).toBe(true);
+  });
 });
