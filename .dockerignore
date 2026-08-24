@@ -1,0 +1,12 @@
+node_modules
+**/node_modules
+.next
+**/.next
+data
+*.db
+.git
+.github
+*.log
+.env
+.env.*
+!.env.example

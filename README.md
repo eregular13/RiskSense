@@ -16,7 +16,8 @@ It is not a pentest platform. HexStrike and other exploit runners are not wired 
    - **OpenAnt** report JSON/markdown from an allowlisted path
    - **External scanner JSON** (Nuclei JSONL or `{ tool, findings }`)
 4. Generate a GRC plan (risks on Risk Ready’s 5×5 matrix, nonconformities, evidence, treatments).
-5. Dry-run export to Risk Ready. Live POST never calls approve endpoints.
+5. Review the **assessment report** — a printable client deliverable with an overall posture score/grade, findings by severity, CIS v8.1 coverage, risk register, and a POA&M remediation roadmap (`/engagements/<id>/report`).
+6. Dry-run export to Risk Ready. Live POST never calls approve endpoints.
 
 ## Run locally
 
@@ -71,6 +72,17 @@ Cursor / Claude Desktop config:
 ```
 
 Tools include `create_engagement`, `set_scope`, `run_nuclei`, `ingest_openant`, `ingest_scanner_json`, `query_security_onion`, `generate_grc_plan`, and `export_riskready` (dry-run by default).
+
+## Access control
+
+Set `SENSEREADY_API_KEY` to lock the console and API. When set, browser users log
+in at `/login` (exchanging the key for an httpOnly session cookie) and API clients
+send `Authorization: Bearer <key>` or `x-api-key: <key>`; unauthenticated `/api/*`
+requests return `401`. `/api/health` stays public. When unset, auth is disabled for
+local development — **set it in any shared deployment.** The MCP server is read-only
+by default; set `SENSEREADY_MCP_ALLOW_WRITES=1` (or `SENSEREADY_API_KEY`) to enable
+its write/export tools. See [SECURITY.md](SECURITY.md) and
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Point at real systems
 
