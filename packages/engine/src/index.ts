@@ -293,7 +293,11 @@ export function ingestReport(engagementId: string, sensorId: string, reportPath:
     throw new Error(`${sensor.label} report not found: ${artifactPath}`);
   }
   const raw = fs.readFileSync(artifactPath, "utf8");
-  const result = sensor.parse(raw, { engagementId: engagement.id, artifactPath });
+  const result = sensor.parse(raw, {
+    engagementId: engagement.id,
+    artifactPath,
+    scope: engagement.scope,
+  });
   persistFindings(engagement, result.findings);
   recordRun({
     engagementId: engagement.id,
@@ -418,8 +422,11 @@ export function seedLabEngagement(): Engagement {
         "so-manager.lab",
         "workstation.lab",
         "*.lab",
+        // Authorized external footprint for the client (OSINT sensors).
+        "clearstream.com",
+        "*.clearstream.com",
       ],
-      cidrs: ["127.0.0.1/32"],
+      cidrs: ["127.0.0.1/32", "203.0.113.0/24"],
       repoPaths: [
         ...new Set([
           path.join(root, "lab/fixtures/openant"),
