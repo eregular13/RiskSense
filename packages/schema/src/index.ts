@@ -4,26 +4,9 @@ export const SeveritySchema = z.enum(["critical", "high", "medium", "low", "info
 export type Severity = z.infer<typeof SeveritySchema>;
 
 // Finding sources are open-ended: any assessment tool / system type can be an
-// ingest sensor. This list is for reference/UI only and is not enforced, so the
-// platform can assess an arbitrary client environment without a schema change.
-export const KNOWN_FINDING_SOURCES = [
-  "nuclei",
-  "security_onion",
-  "openant",
-  "external",
-  "scuba",
-  "purple_knight",
-  "forest_druid",
-  "prowler",
-  "vuln_scanner",
-  "scap",
-  "trivy",
-  "sca",
-  "iac",
-  "secrets",
-  "scubagoggles",
-  "bloodhound",
-] as const;
+// ingest sensor, so the platform can assess an arbitrary client environment
+// without a schema change. The authoritative list of sensors is the registry
+// (`REPORT_SENSORS`) plus the collect-time sensors, not a static enum here.
 export const FindingSourceSchema = z.string().min(1);
 export type FindingSource = string;
 
