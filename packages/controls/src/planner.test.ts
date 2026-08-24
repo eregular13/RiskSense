@@ -1,4 +1,4 @@
-import { applyMappings, buildGrcPlan, mapFinding } from "./planner";
+import { applyMappings, buildGrcPlan, computePosture, mapFinding } from "./planner";
 import type { Finding } from "@senseready/schema";
 
 function finding(partial: Partial<Finding>): Finding {
@@ -79,6 +79,25 @@ describe("control bucketing determinism", () => {
     expect(plan.summary.controlCount).toBe(1);
     expect(plan.controls[0]?.findingCount).toBe(2);
     expect(plan.controls[0]?.highestSeverity).toBe("critical");
+  });
+});
+
+describe("computePosture", () => {
+  it("scores 100 / A+ when there are no gaps, and drops with severity-weighted gaps", () => {
+    const clean = buildGrcPlan("e1", applyMappings([finding({ severity: "low", tags: ["ssl"] })]));
+    expect(computePosture(clean).score).toBe(100);
+    expect(computePosture(clean).grade).toBe("A+");
+
+    const gappy = buildGrcPlan(
+      "e1",
+      applyMappings([
+        finding({ id: "a", severity: "critical", cwe: ["CWE-89"], source: "openant" }),
+        finding({ id: "b", severity: "high", tags: ["auth", "bruteforce"], source: "security_onion" }),
+      ]),
+    );
+    const posture = computePosture(gappy);
+    expect(posture.score).toBeLessThan(100);
+    expect(["A+", "A", "B", "C", "D", "F"]).toContain(posture.grade);
   });
 });
 

@@ -23,8 +23,15 @@ export default function EngagementOverviewPage() {
     );
   }
 
-  const { engagement, findings, sensors, plan } = data;
+  const { engagement, findings, sensors, plan, posture } = data;
   const authorized = engagement.authorization.acknowledged;
+  const gradeColor =
+    !posture ? "text-zinc-400"
+    : posture.grade.startsWith("A") ? "text-emerald-400"
+    : posture.grade === "B" ? "text-lime-400"
+    : posture.grade === "C" ? "text-amber-400"
+    : posture.grade === "D" ? "text-orange-400"
+    : "text-red-400";
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -43,7 +50,22 @@ export default function EngagementOverviewPage() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardHeader>
+            <CardTitle>Posture</CardTitle>
+            <CardDescription>Overall score / grade</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className={`text-3xl font-semibold ${gradeColor}`}>
+              {posture ? `${posture.score}` : "—"}
+              {posture && <span className="ml-1 text-lg">/ {posture.grade}</span>}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">
+              {posture ? posture.summary : "Generate a GRC plan to score posture."}
+            </p>
+          </CardContent>
+        </Card>
         <Card>
           <CardHeader>
             <CardTitle>Findings</CardTitle>
@@ -119,6 +141,9 @@ export default function EngagementOverviewPage() {
         </Link>
         <Link href={`/engagements/${engagement.id}/findings`}>
           <Button variant="secondary">Review findings</Button>
+        </Link>
+        <Link href={`/engagements/${engagement.id}/report`}>
+          <Button variant="secondary">View assessment report</Button>
         </Link>
       </div>
     </div>

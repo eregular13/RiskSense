@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { applyMappings, buildGrcPlan } from "@senseready/controls";
-import { exportPlan as exportToRiskReady } from "@senseready/riskready";
+import { applyMappings, buildGrcPlan, computePosture } from "@senseready/controls";
+import { buildExportBundle, exportPlan as exportToRiskReady } from "@senseready/riskready";
 import type { CreateEngagement, Engagement, Finding, GrcPlan, Scope } from "@senseready/schema";
 import {
   allSensorHealth,
@@ -384,13 +384,68 @@ export function cisCoverageForEngagement(engagementId: string) {
   return cisCoverageForFindings(listFindings(engagementId));
 }
 
+const SEVERITY_WEIGHT: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
+
+/**
+ * A client-facing assessment report for an engagement: executive posture,
+ * findings breakdown, CIS v8.1 coverage, top risks, POA&M, and a prioritized
+ * remediation roadmap. Read-only (does not mutate engagement state).
+ */
+export function assessmentReport(engagementId: string) {
+  const engagement = requireEngagement(engagementId);
+  const findings = applyMappings(listFindings(engagementId));
+  const plan = latestPlan(engagementId) ?? buildGrcPlan(engagementId, findings);
+  const posture = computePosture(plan);
+  const coverage = cisCoverageForFindings(findings);
+  const bundle = buildExportBundle(engagement, plan, { dryRun: true });
+
+  const risks = [...plan.risks].sort((a, b) => b.inherentScore - a.inherentScore);
+  const roadmap = [...(bundle.poamItems as Array<Record<string, unknown>>)].sort((a, b) => {
+    const sev = (SEVERITY_WEIGHT[String(b.severity)] ?? 0) - (SEVERITY_WEIGHT[String(a.severity)] ?? 0);
+    return sev !== 0 ? sev : String(a.scheduledCompletionDate).localeCompare(String(b.scheduledCompletionDate));
+  });
+
+  return {
+    generatedAt: nowIso(),
+    engagement: {
+      id: engagement.id,
+      clientName: engagement.clientName,
+      title: engagement.title,
+      status: engagement.status,
+      authorizedBy: engagement.authorization.authorizedBy,
+      scope: engagement.scope,
+    },
+    posture,
+    findings: {
+      total: plan.summary.findingCount,
+      bySeverity: plan.summary.bySeverity,
+      bySource: plan.summary.bySource,
+    },
+    controls: {
+      total: plan.summary.controlCount,
+      gaps: plan.controls.filter((c) => c.status === "gap").length,
+      partial: plan.controls.filter((c) => c.status === "partial").length,
+      evidenceOnly: plan.controls.filter((c) => c.status === "evidence-only").length,
+      items: plan.controls,
+    },
+    coverage,
+    risks,
+    nonconformities: plan.nonconformities,
+    poamItems: bundle.poamItems,
+    roadmap,
+    narrative: plan.narrative,
+  };
+}
+
 export function engagementOverview(id: string) {
   const engagement = requireEngagement(id);
+  const plan = latestPlan(id);
   return {
     engagement,
     findings: listFindings(id),
     runs: listSensorRuns(id),
-    plan: latestPlan(id),
+    plan,
+    posture: plan ? computePosture(plan) : null,
     exports: listExportRuns(id),
     sensors: allSensorHealth(),
   };

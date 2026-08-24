@@ -56,6 +56,36 @@ function normalizeCwe(value: string): string {
   return upper;
 }
 
+export type Posture = {
+  score: number;
+  grade: "A+" | "A" | "B" | "C" | "D" | "F";
+  summary: string;
+};
+
+/**
+ * Overall security posture (0-100) + letter grade derived from the GRC plan.
+ * Each open control gap deducts a severity-weighted penalty; partial controls
+ * deduct less. Transparent and monotonic: more/worse gaps -> lower score.
+ */
+export function computePosture(plan: GrcPlan): Posture {
+  let penalty = 0;
+  for (const control of plan.controls) {
+    if (control.status === "gap") {
+      penalty += control.highestSeverity === "critical" ? 12 : 8;
+    } else if (control.status === "partial") {
+      penalty += 3;
+    }
+  }
+  const score = Math.max(0, Math.min(100, Math.round(100 - penalty)));
+  const grade: Posture["grade"] =
+    score >= 95 ? "A+" : score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
+  const summary =
+    plan.summary.controlCount === 0
+      ? "No controls assessed yet — collect findings to generate a posture score."
+      : `${plan.summary.gapCount} control gap(s) across ${plan.summary.controlCount} assessed control(s); ${plan.summary.riskCount} risk(s) identified.`;
+  return { score, grade, summary };
+}
+
 // Include the title so two controls that share a CIS/NIST/ISO triple but mean
 // different things (e.g. a SCuBA M365 identity control vs. a Purple Knight
 // hybrid-AD one) do not silently merge into one bucket whose displayed
