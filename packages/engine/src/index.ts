@@ -8,13 +8,14 @@ import {
   allSensorHealth,
   assertEngagementRunnable,
   assertTargetInScope,
+  assertRepoInScope,
+  assertRepoScope,
   collectSecurityOnion,
+  getReportSensor,
   ingestExternal,
-  ingestForestDruid,
   ingestOpenAnt,
-  ingestPurpleKnight,
-  ingestScuba,
   parseNucleiJsonl,
+  REPORT_SENSORS,
   runNuclei,
 } from "@senseready/sensors";
 import {
@@ -272,50 +273,33 @@ export function ingestOpenAntReport(engagementId: string, reportPath: string): F
   return result.findings;
 }
 
-export function ingestScubaReport(engagementId: string, reportPath: string): Finding[] {
+/**
+ * Generic ingest for any registered report sensor (SCuBA, Purple Knight, Forest
+ * Druid, Prowler, vuln scanners, SCAP, Trivy, SCA, IaC, secrets, ScubaGoggles,
+ * BloodHound, ...). Scope enforcement, file reading, persistence, and run
+ * recording are handled here so a new sensor is just a registry descriptor.
+ */
+export function ingestReport(engagementId: string, sensorId: string, reportPath: string): Finding[] {
   const engagement = requireEngagement(engagementId);
-  const result = ingestScuba({ engagement, reportPath });
+  const sensor = getReportSensor(sensorId);
+  if (!sensor) {
+    throw new Error(`Unknown report sensor: ${sensorId}`);
+  }
+  assertRepoScope(engagement);
+  const artifactPath = assertRepoInScope(reportPath, engagement.scope);
+  if (!fs.existsSync(artifactPath)) {
+    throw new Error(`${sensor.label} report not found: ${artifactPath}`);
+  }
+  const raw = fs.readFileSync(artifactPath, "utf8");
+  const result = sensor.parse(raw, { engagementId: engagement.id, artifactPath });
   persistFindings(engagement, result.findings);
-  const { failures, warnings, passes, policies, tenant } = result.summary;
   recordRun({
     engagementId: engagement.id,
-    sensor: "scuba",
+    sensor: sensor.id,
     status: "succeeded",
-    message: `SCuBA ${tenant}: ${failures} fail, ${warnings} warn, ${passes} pass across ${policies} policies`,
+    message: sensor.summaryMessage(result.summary),
     findingCount: result.findings.length,
-    artifactPath: result.artifactPath,
-  });
-  return result.findings;
-}
-
-export function ingestPurpleKnightReport(engagementId: string, reportPath: string): Finding[] {
-  const engagement = requireEngagement(engagementId);
-  const result = ingestPurpleKnight({ engagement, reportPath });
-  persistFindings(engagement, result.findings);
-  const { failed, passed, indicators, iocs, forest } = result.summary;
-  recordRun({
-    engagementId: engagement.id,
-    sensor: "purple_knight",
-    status: "succeeded",
-    message: `Purple Knight ${forest}: ${failed} failed (${iocs} IOC), ${passed} passed across ${indicators} indicators`,
-    findingCount: result.findings.length,
-    artifactPath: result.artifactPath,
-  });
-  return result.findings;
-}
-
-export function ingestForestDruidReport(engagementId: string, reportPath: string): Finding[] {
-  const engagement = requireEngagement(engagementId);
-  const result = ingestForestDruid({ engagement, reportPath });
-  persistFindings(engagement, result.findings);
-  const { risky, approved, paths, forest } = result.summary;
-  recordRun({
-    engagementId: engagement.id,
-    sensor: "forest_druid",
-    status: "succeeded",
-    message: `Forest Druid ${forest}: ${risky} risky Tier 0 path(s), ${approved} approved across ${paths} relationships`,
-    findingCount: result.findings.length,
-    artifactPath: result.artifactPath,
+    artifactPath,
   });
   return result.findings;
 }
@@ -430,12 +414,13 @@ export function seedLabEngagement(): Engagement {
       ],
       cidrs: ["127.0.0.1/32"],
       repoPaths: [
-        path.join(root, "lab/fixtures/openant"),
-        path.join(root, "lab/fixtures/external"),
-        path.join(root, "lab/fixtures/nuclei"),
-        path.join(root, "lab/fixtures/scuba"),
-        path.join(root, "lab/fixtures/purple-knight"),
-        path.join(root, "lab/fixtures/forest-druid"),
+        ...new Set([
+          path.join(root, "lab/fixtures/openant"),
+          path.join(root, "lab/fixtures/external"),
+          path.join(root, "lab/fixtures/nuclei"),
+          // Every registered report sensor's fixture directory is in scope.
+          ...REPORT_SENSORS.map((sensor) => path.join(root, path.dirname(sensor.fixture))),
+        ]),
       ],
     },
   });
