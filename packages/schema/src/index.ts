@@ -3,7 +3,10 @@ import { z } from "zod";
 export const SeveritySchema = z.enum(["critical", "high", "medium", "low", "info"]);
 export type Severity = z.infer<typeof SeveritySchema>;
 
-export const FindingSourceSchema = z.enum([
+// Finding sources are open-ended: any assessment tool / system type can be an
+// ingest sensor. This list is for reference/UI only and is not enforced, so the
+// platform can assess an arbitrary client environment without a schema change.
+export const KNOWN_FINDING_SOURCES = [
   "nuclei",
   "security_onion",
   "openant",
@@ -11,8 +14,18 @@ export const FindingSourceSchema = z.enum([
   "scuba",
   "purple_knight",
   "forest_druid",
-]);
-export type FindingSource = z.infer<typeof FindingSourceSchema>;
+  "prowler",
+  "vuln_scanner",
+  "scap",
+  "trivy",
+  "sca",
+  "iac",
+  "secrets",
+  "scubagoggles",
+  "bloodhound",
+] as const;
+export const FindingSourceSchema = z.string().min(1);
+export type FindingSource = string;
 
 export const EngagementStatusSchema = z.enum([
   "draft",
@@ -197,15 +210,7 @@ export const GrcPlanSchema = z.object({
 export type GrcPlan = z.infer<typeof GrcPlanSchema>;
 
 export const SensorHealthSchema = z.object({
-  id: z.enum([
-    "nuclei",
-    "security_onion",
-    "openant",
-    "external",
-    "scuba",
-    "purple_knight",
-    "forest_druid",
-  ]),
+  id: z.string().min(1),
   label: z.string(),
   status: z.enum(["ready", "mock", "missing", "misconfigured", "error"]),
   detail: z.string(),
@@ -238,6 +243,7 @@ export const ExportBundleSchema = z.object({
   risks: z.array(z.unknown()),
   nonconformities: z.array(z.unknown()),
   treatmentPlans: z.array(z.unknown()),
+  poamItems: z.array(z.unknown()),
   mcpProposals: z.array(
     z.object({
       tool: z.string(),
