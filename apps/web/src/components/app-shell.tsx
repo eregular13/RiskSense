@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ClipboardList, FileSearch, Radar, Shield, Upload } from "lucide-react";
+import { Activity, ClipboardList, FileSearch, Radar, Shield, ShieldCheck, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Engagements", icon: ClipboardList },
+  { href: "/coverage", label: "CIS coverage", icon: ShieldCheck },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
