@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-/** Liveness/readiness probe. Unauthenticated by design (see middleware). */
+/** Liveness/readiness probe. Unauthenticated by design (see proxy.ts). */
 export async function GET() {
   return NextResponse.json({
     status: "ok",

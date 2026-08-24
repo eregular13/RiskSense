@@ -10,7 +10,7 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export function middleware(req: NextRequest) {
+export function proxy(req: NextRequest) {
   const key = process.env.SENSEREADY_API_KEY;
   // Auth is enforced only when an API key is configured. This keeps local dev
   // frictionless while making the deployment lockable with a single env var.
