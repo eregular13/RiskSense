@@ -1,7 +1,10 @@
 import type { ReportSensor } from "./ingest";
 import { assetInventorySensor } from "./asset-inventory";
+import { attackSurfaceSensor } from "./attack-surface";
 import { attestationSensor } from "./attestation";
 import { backupSensor } from "./backup";
+import { breachExposureSensor } from "./breach-exposure";
+import { exposedServicesSensor } from "./exposed-services";
 import { bloodhoundSensor } from "./bloodhound";
 import { edrSensor } from "./edr";
 import { forestDruidHealth, parseForestDruid } from "./forest-druid";
@@ -87,6 +90,10 @@ export const REPORT_SENSORS: ReportSensor[] = [
   vendorRiskSensor,
   trainingSensor,
   pentestSensor,
+  // External attack surface / OSINT (passive, authorized public-source discovery)
+  attackSurfaceSensor,
+  exposedServicesSensor,
+  breachExposureSensor,
 ];
 
 export function getReportSensor(id: string): ReportSensor | undefined {

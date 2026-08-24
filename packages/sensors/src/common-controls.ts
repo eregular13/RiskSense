@@ -197,3 +197,14 @@ export const PENETRATION_TESTING: MappedControl = {
   rationale: "A penetration-test finding is open, or a recurring penetration-testing program is not established.",
   treatment: "Remediate the finding within SLA and maintain a recurring internal/external penetration-testing program.",
 };
+
+// --- External attack surface / OSINT (passive, authorized public-source discovery) ---
+
+export const CREDENTIAL_EXPOSURE: MappedControl = {
+  cis: "CIS 5.2",
+  nist: "PR.AA-01",
+  iso: "A.5.17",
+  title: "Compromised credential monitoring",
+  rationale: "An organizational credential appears in a public third-party breach and may be reused.",
+  treatment: "Force a reset of the exposed account, block reuse of the breached password, and enforce MFA.",
+};

@@ -4,8 +4,11 @@ import {
   cisCoverage,
   getReportSensor,
   parseAssetInventory,
+  parseAttackSurface,
   parseAttestation,
   parseBackup,
+  parseBreachExposure,
+  parseExposedServices,
   parseBloodHound,
   parseEdr,
   parseIac,
@@ -210,6 +213,32 @@ describe("CIS v8.1 coverage", () => {
         expect(declared.has(family), `${sensor.id} emits CIS ${family} but does not declare it`).toBe(true);
       }
     }
+  });
+});
+
+describe("external attack surface (OSINT) sensors", () => {
+  it("attack_surface: live hosts are assets, risky panels are exposures (Control 1 + 12)", () => {
+    const { findings, summary } = parseAttackSurface(read("lab/fixtures/attack-surface/attack-surface.csv"), ctx("x"));
+    expect(findings).toHaveLength(5); // 6 rows, 1 down host skipped
+    expect(summary).toMatchObject({ hosts: 5, exposed: 3 });
+    expect(findings.find((f) => f.title.includes("vpn"))?.mappedControls[0].cis).toBe("CIS 12.2");
+    expect(findings.find((f) => f.title.includes("app.clearstream"))?.mappedControls[0].cis).toBe("CIS 1.1");
+  });
+
+  it("exposed_services: risky ports/products and CVEs (Control 12 + 7), Shodan JSON", () => {
+    const { findings, summary } = parseExposedServices(read("lab/fixtures/exposed-services/shodan-export.json"), ctx("x"));
+    expect(summary).toMatchObject({ services: 5 });
+    const cveFinding = findings.find((f) => f.cve.includes("CVE-2021-23017"));
+    expect(cveFinding?.mappedControls[0].cis).toBe("CIS 7.4");
+    expect(findings.find((f) => f.title.includes("Remote Desktop"))?.severity).toBe("high");
+  });
+
+  it("breach_exposure: exposed credentials map to compromised-credential monitoring (Control 5)", () => {
+    const { findings } = parseBreachExposure(read("lab/fixtures/breach-exposure/breach-exposure.csv"), ctx("x"));
+    expect(findings).toHaveLength(3);
+    expect(findings.find((f) => f.title.includes("jdoe"))?.severity).toBe("high"); // passwords exposed
+    expect(findings.find((f) => f.title.includes("bwong"))?.severity).toBe("medium"); // only password hints
+    expect(findings.every((f) => f.mappedControls[0].cis === "CIS 5.2")).toBe(true);
   });
 });
 
