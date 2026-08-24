@@ -57,6 +57,13 @@ describe("parseJsonRecords", () => {
     expect(parseJsonRecords('{"meta":{}}', ["indicators"])).toEqual([]);
   });
 
+  it("parses newline-delimited JSON (JSONL) from subfinder/httpx/shodan", () => {
+    const rows = parseJsonRecords('{"host":"a.com","source":"crtsh"}\n{"host":"b.com"}\n', ["hosts"]);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({ host: "a.com", source: "crtsh" });
+    expect(rows[1]).toMatchObject({ host: "b.com" });
+  });
+
   it("flattens nested objects and arrays into dotted keys (real nested exports)", () => {
     const rows = parseJsonRecords(
       '[{"finding_info":{"title":"X"},"resources":[{"uid":"r1"}],"cloud":{"provider":"aws"}}]',

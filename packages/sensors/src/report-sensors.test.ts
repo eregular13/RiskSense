@@ -240,6 +240,72 @@ describe("external attack surface (OSINT) sensors", () => {
     expect(findings.find((f) => f.title.includes("bwong"))?.severity).toBe("medium"); // only password hints
     expect(findings.every((f) => f.mappedControls[0].cis === "CIS 5.2")).toBe(true);
   });
+
+  it("exposed_services: parses JSONL (subfinder/httpx/shodan real output)", () => {
+    const jsonl =
+      '{"ip_str":"203.0.113.30","port":3389,"product":"RDP","hostnames":["rdp.acme.com"]}\n{"ip_str":"203.0.113.31","port":80,"product":"nginx","hostnames":["www.acme.com"]}';
+    const { findings } = parseExposedServices(jsonl, ctx("x"));
+    expect(findings).toHaveLength(2);
+  });
+
+  it("exposed_services: unverified Shodan CVE is not promoted to a confirmed vulnerability", () => {
+    const json = JSON.stringify([
+      { ip_str: "1.2.3.4", port: 443, product: "nginx", hostnames: ["a.com"], vulns: { "CVE-2021-23017": { verified: false } } },
+    ]);
+    const { findings } = parseExposedServices(json, ctx("x"));
+    expect(findings[0]?.mappedControls[0].cis).toBe("CIS 12.2"); // network exposure, not VULN_MGMT
+    expect(findings[0]?.tags).toContain("cve-unverified");
+  });
+
+  it("exposed_services: a CVE-shaped key outside vulns.* does not fabricate a vulnerability", () => {
+    const json = JSON.stringify([
+      { ip_str: "1.2.3.4", port: 22, product: "OpenSSH", hostnames: ["a.com"], opts: { "cve-2014-0160-test": "passed" } },
+    ]);
+    const { findings } = parseExposedServices(json, ctx("x"));
+    expect(findings[0]?.mappedControls[0].cis).not.toBe("CIS 7.4");
+    expect(findings[0]?.cve).toEqual([]);
+  });
+
+  it("breach_exposure: accepts real HIBP shapes (array of {email,breaches} and account-keyed map)", () => {
+    const arr = JSON.stringify([
+      { email: "user@acme.com", breaches: [{ Name: "LinkedIn", DataClasses: ["Email addresses", "Passwords"] }] },
+    ]);
+    expect(parseBreachExposure(arr, ctx("x")).findings).toHaveLength(1);
+    const map = JSON.stringify({
+      "a@acme.com": [{ Name: "Dropbox", DataClasses: ["Email addresses", "Passwords"] }],
+      "b@acme.com": [{ Name: "Adobe", DataClasses: ["Email addresses", "Password hints"] }],
+    });
+    const { findings } = parseBreachExposure(map, ctx("x"));
+    expect(findings).toHaveLength(2);
+    expect(findings.find((f) => f.title.includes("a@acme.com"))?.severity).toBe("high");
+  });
+
+  it("breach_exposure: a breach exposing both passwords and hints is high (not downgraded)", () => {
+    const { findings } = parseBreachExposure(
+      'Email,Breach,DataClasses\nx@acme.com,Adobe,"Email addresses, Passwords, Password hints"\n',
+      ctx("x"),
+    );
+    expect(findings[0]?.severity).toBe("high");
+  });
+
+  it("attack_surface: dev/test are host labels, not title keywords; known assets are info", () => {
+    const { findings } = parseAttackSurface("Host,Title\nwww.acme.com,Speed test results\ndevops.acme.com,Home\n", ctx("x"));
+    expect(findings.find((f) => f.title.includes("www.acme.com"))?.severity).toBe("info"); // "test" in title not flagged
+    expect(findings.find((f) => f.title.includes("devops.acme.com"))?.severity).toBe("high"); // dev host label
+  });
+
+  it("attack_surface: drops rows outside the engagement's authorized domain scope", () => {
+    const scopedCtx = {
+      engagementId: "e",
+      artifactPath: "x",
+      scope: { hosts: ["*.clearstream.com"], cidrs: [], repoPaths: [] },
+    };
+    const { findings } = parseAttackSurface(
+      "Host,Status\napp.clearstream.com,live\nevil.attacker.com,live\n",
+      scopedCtx,
+    );
+    expect(findings.map((f) => f.asset)).toEqual(["app.clearstream.com"]);
+  });
 });
 
 describe("regression: exact status matching and honest severities", () => {

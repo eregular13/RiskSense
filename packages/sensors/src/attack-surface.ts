@@ -1,13 +1,16 @@
 import type { MappedControl, Severity } from "@senseready/schema";
 import { ASSET_INVENTORY, NETWORK_SECURITY } from "./common-controls";
-import { buildFinding, parseRecords, statusIn, type IngestResult, type ReportSensor } from "./ingest";
+import { buildFinding, hostInScope, parseRecords, statusIn, type IngestResult, type ReportSensor } from "./ingest";
 import { fieldGetter } from "./util";
 
-// Internet-facing services/panels that are notable exposures when discovered
-// externally. Word-boundary matched so tokens like "rdp" don't match inside
-// "WordPress".
-const RISKY_EXPOSURE =
-  /\b(admin|login|signin|jenkins|gitlab|phpmyadmin|adminer|staging|uat|vpn|rdp|citrix|owa|webmail|jira|confluence|grafana|kibana|portainer|dashboard|sonar|nexus|artifactory|dev|test)\b/i;
+// Sensitive management panels/services — matched (word-boundary) across host,
+// tech, and title. Bare "dev"/"test" are NOT here (they false-positive on
+// titles like "Speed test results").
+const PANEL_EXPOSURE =
+  /\b(admin|login|signin|jenkins|gitlab|phpmyadmin|adminer|vpn|rdp|citrix|owa|webmail|jira|confluence|grafana|kibana|portainer|sonar|nexus|artifactory|gitea|rundeck|prometheus|consul)\b/i;
+// Non-production/host-label surfaces — matched against the hostname only, as
+// dotted/hyphenated labels ("dev.", "-staging", "test-", "uat.").
+const HOST_LABEL_EXPOSURE = /(^|[.-])(dev|devops|stag|staging|test|testing|uat|preprod|qa|sandbox)([.-]|$)/i;
 
 /**
  * External asset discovery (passive OSINT): ingest a subdomain/attack-surface
@@ -35,20 +38,23 @@ export function parseAttackSurface(raw: string, ctx: { engagementId: string; art
 
     const statusRaw = get("status", "state", "alive", "http_status", "status_code");
     if (statusIn(statusRaw, ["down", "dead", "offline", "no", "false", "nxdomain"]) || statusRaw === "0") continue;
+    // Only assess hosts within the engagement's authorized domain/IP scope.
+    if (!hostInScope(host, ctx)) continue;
     hosts += 1;
 
     const ip = get("ip", "ip address", "a", "address");
     const tech = get("tech", "technologies", "webserver", "cpe");
     const title = get("title", "page title");
-    const context = `${host} ${tech} ${title}`;
-    const risky = RISKY_EXPOSURE.test(context);
+    const risky = PANEL_EXPOSURE.test(`${host} ${tech} ${title}`) || HOST_LABEL_EXPOSURE.test(host);
     if (risky) exposed += 1;
 
     findings.push(
       buildFinding({
         ctx,
         source: "attack_surface",
-        severity: risky ? "high" : ("medium" as Severity),
+        // A discovered but non-risky known asset is evidence (info) for the
+        // inventory control, not a gap; risky exposures are high.
+        severity: (risky ? "high" : "info") as Severity,
         title: risky ? `Exposed external service: ${host}` : `External asset discovered: ${host}`,
         description: risky
           ? `Internet-facing service "${title || tech || host}" is publicly reachable at ${host}${ip ? ` (${ip})` : ""}. Confirm it is authorized, hardened, and access-restricted.`

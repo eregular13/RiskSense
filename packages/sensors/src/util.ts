@@ -154,7 +154,26 @@ function findHeaderIndex(rows: string[][], hints?: string[]): number {
  * `[object Object]`.
  */
 export function parseJsonRecords(raw: string, arrayKeys: string[]): Record<string, string>[] {
-  const parsed = JSON.parse(stripBom(raw.trim())) as unknown;
+  const text = stripBom(raw.trim());
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // Newline-delimited JSON (subfinder -oJ, httpx -json, shodan download/parse).
+    const rows = text
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .flatMap((line) => {
+        try {
+          return [JSON.parse(line)];
+        } catch {
+          return [];
+        }
+      });
+    if (!rows.length) throw new Error("Input is not valid JSON or JSONL.");
+    parsed = rows;
+  }
   const rows = Array.isArray(parsed) ? parsed : extractJsonArray(parsed, arrayKeys);
   return rows
     .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")

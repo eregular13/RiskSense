@@ -1,7 +1,8 @@
-import type { Finding, Severity } from "@senseready/schema";
+import type { Finding, Scope, Severity } from "@senseready/schema";
+import { isHostInScope } from "./scope";
 import { newId, nowIso, parseCsvRecords, parseJsonRecords, redact, stripBom } from "./util";
 
-export type IngestContext = { engagementId: string; artifactPath: string };
+export type IngestContext = { engagementId: string; artifactPath: string; scope?: Scope };
 export type IngestSummary = Record<string, number | string>;
 export type IngestResult = { findings: Finding[]; summary: IngestSummary };
 
@@ -23,6 +24,18 @@ export type ReportSensor = {
   /** CIS Controls v8.1 control numbers this sensor can produce evidence for (for the coverage report). */
   cisControls?: string[];
 };
+
+/**
+ * Whether a host/IP falls within the engagement's authorized scope. When the
+ * engagement has no host/CIDR scope, nothing is filtered. Used by the external
+ * (OSINT) sensors to drop rows for domains/IPs the engagement is not authorized
+ * to assess.
+ */
+export function hostInScope(host: string, ctx: IngestContext): boolean {
+  const scope = ctx.scope;
+  if (!scope || (scope.hosts.length === 0 && scope.cidrs.length === 0)) return true;
+  return isHostInScope(host, scope);
+}
 
 /** Auto-detect CSV vs JSON and return records keyed by lowercased header/field. */
 export function parseRecords(
