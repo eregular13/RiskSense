@@ -10,6 +10,7 @@ import {
   assertTargetInScope,
   assertRepoInScope,
   assertRepoScope,
+  cisCoverageForFindings,
   collectSecurityOnion,
   getReportSensor,
   ingestExternal,
@@ -54,6 +55,7 @@ function stableFindingId(finding: Finding): string {
     finding.title,
     finding.asset,
     finding.description,
+    finding.mappedControls.map((control) => control.cis).join(","),
   ].join("\u0000");
   return `fnd_${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
 }
@@ -371,6 +373,11 @@ export async function exportEngagement(engagementId: string, dryRun = true) {
 
 export function sensorHealth() {
   return allSensorHealth();
+}
+
+/** Engagement-scoped CIS v8.1 coverage computed from the findings actually ingested. */
+export function cisCoverageForEngagement(engagementId: string) {
+  return cisCoverageForFindings(listFindings(engagementId));
 }
 
 export function engagementOverview(id: string) {
