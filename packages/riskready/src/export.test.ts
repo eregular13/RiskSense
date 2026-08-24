@@ -30,7 +30,20 @@ const plan = {
     gapCount: 1,
     riskCount: 1,
   },
-  controls: [],
+  controls: [
+    {
+      key: "A.8.28|CIS 16.12|PR.PS-06|Secure coding",
+      cis: "CIS 16.12",
+      nist: "PR.PS-06",
+      iso: "A.8.28",
+      title: "Secure coding",
+      status: "gap",
+      findingCount: 1,
+      highestSeverity: "critical",
+      rationale: "Injection",
+      treatment: "Parameterize queries",
+    },
+  ],
   risks: [
     {
       id: "RSK-SEN-001",
@@ -125,6 +138,7 @@ describe("buildExportBundle", () => {
     expect(bundle.poamItems).toHaveLength(1);
     const poam = bundle.poamItems[0] as Record<string, unknown>;
     expect(poam.poamId).toBe("POAM-SEN-001");
+    expect(poam.nonconformityId).toBe("NC-SEN-001");
     expect(poam.status).toBe("open");
     expect(poam.controlMapping).toBe("A.8.28 / CIS 16.12 / PR.PS-06");
     expect(poam.scheduledCompletionDate).toMatch(/^\d{4}-\d{2}-\d{2}$/); // critical -> 30 days out

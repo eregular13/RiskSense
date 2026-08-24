@@ -28,6 +28,11 @@ function addDays(iso: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+type ControlKey = { cis: string; nist: string; iso: string; title: string };
+function sameControl(a: ControlKey, b: ControlKey): boolean {
+  return a.cis === b.cis && a.nist === b.nist && a.iso === b.iso && a.title === b.title;
+}
+
 export function buildExportBundle(
   engagement: Engagement,
   plan: GrcPlan,
@@ -85,27 +90,35 @@ export function buildExportBundle(
     organisationId,
   }));
 
-  // POA&M: one Plan of Action & Milestones item per control gap (nonconformity),
-  // with a severity-driven scheduled completion date and remediation milestones.
-  const poamItems = plan.nonconformities.map((nc, index) => {
-    const due = addDays(generatedAt, REMEDIATION_DAYS[nc.severity] ?? 90);
+  // POA&M: one Plan of Action & Milestones item per open control gap — gaps
+  // (high/critical) and partials (medium), not just nonconformities — each with
+  // a severity-driven completion date, milestones, and its nonconformity id.
+  const openControls = plan.controls.filter((control) => control.status !== "evidence-only");
+  const poamItems = openControls.map((control, index) => {
+    const nc = plan.nonconformities.find((item) => sameControl(item.control, control));
+    const risk = plan.risks.find((item) => item.mappedControls[0] && sameControl(item.mappedControls[0], control));
+    const findingIds = nc?.findingIds ?? risk?.relatedFindingIds ?? [];
+    const due = addDays(generatedAt, REMEDIATION_DAYS[control.highestSeverity] ?? 90);
     return {
       poamId: `POAM-SEN-${String(index + 1).padStart(3, "0")}`,
-      weakness: nc.control.title,
-      weaknessDescription: nc.evidence,
+      nonconformityId: nc?.id ?? null,
+      weakness: control.title,
+      weaknessDescription:
+        nc?.evidence ??
+        `${control.findingCount} finding(s) indicate ${control.title.toLowerCase()} is not operating as intended.`,
       sourceOfWeakness: "SenseReady sensor assessment",
-      controlMapping: `${nc.control.iso} / ${nc.control.cis} / ${nc.control.nist}`,
-      severity: nc.severity,
-      recommendedRemediation: nc.control.treatment,
+      controlMapping: `${control.iso} / ${control.cis} / ${control.nist}`,
+      severity: control.highestSeverity,
+      recommendedRemediation: control.treatment,
       responsibleParty: "Unassigned",
       status: "open",
       identifiedAt: generatedAt.slice(0, 10),
       scheduledCompletionDate: due,
       milestones: [
-        { description: `Remediate: ${nc.control.treatment}`, targetDate: due },
+        { description: `Remediate: ${control.treatment}`, targetDate: due },
         { description: "Re-run the sensor and validate closure", targetDate: addDays(due, 14) },
       ],
-      findingIds: nc.findingIds,
+      findingIds,
       organisationId,
     };
   });
@@ -157,6 +170,7 @@ export function buildExportBundle(
       tool: "propose_create_poam_item",
       arguments: {
         poamId: item.poamId,
+        nonconformityId: item.nonconformityId,
         weakness: item.weakness,
         weaknessDescription: item.weaknessDescription,
         controlMapping: item.controlMapping,
