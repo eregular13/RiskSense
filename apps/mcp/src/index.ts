@@ -43,6 +43,7 @@ server.tool(
   {
     clientName: z.string(),
     title: z.string(),
+    notes: z.string().optional(),
     authorizedBy: z.string().optional(),
     roeNotes: z.string().optional(),
     acknowledged: z.boolean().optional(),
@@ -55,6 +56,7 @@ server.tool(
       createEngagement({
         clientName: args.clientName,
         title: args.title,
+        notes: args.notes ?? "",
         authorization: {
           authorizedBy: args.authorizedBy ?? "",
           roeNotes: args.roeNotes ?? "",
