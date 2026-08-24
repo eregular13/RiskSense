@@ -145,7 +145,7 @@ server.tool(
 
 server.tool(
   "ingest_report",
-  "Ingest a report from any registered report sensor from an allowlisted path. sensor is one of: scuba (SCuBA M365), scubagoggles (Google Workspace), purple_knight (AD IOEs/IOCs), forest_druid (Tier 0 paths), bloodhound (AD attack paths), prowler (cloud CSPM), vuln_scanner (Nessus/OpenVAS/Qualys), scap (OpenSCAP/CIS-CAT), trivy (containers), sca (OSV dependencies), iac (Checkov/tfsec), secrets (Gitleaks). Findings map to CIS/NIST/ISO controls. No live systems are queried.",
+  "Ingest a report from any registered report sensor from an allowlisted path. sensor is one of: scuba (SCuBA M365), scubagoggles (Google Workspace), purple_knight (AD IOEs/IOCs), forest_druid (Tier 0 paths), bloodhound (AD attack paths), prowler (cloud CSPM), vuln_scanner (Nessus/OpenVAS/Qualys), scap (OpenSCAP/CIS-CAT), trivy (containers), sca (OSV dependencies), iac (Checkov/tfsec), secrets (Gitleaks), attestation (CIS self-assessment questionnaire), asset_inventory (enterprise assets), backup (data recovery), edr (endpoint/EDR), netdevice (network device audit), vendor_risk (service providers), training (security awareness), pentest (penetration-test results). Findings map to CIS/NIST/ISO controls. No live systems are queried.",
   {
     engagementId: z.string(),
     sensor: z.string(),
