@@ -39,15 +39,24 @@ export function ingestScuba(options: {
  * non-passing policies are surfaced as findings; pass/omit counts are kept in
  * the summary so the run still records overall coverage.
  */
+/** Reuse the ScubaResults walker for either ScubaGear (M365) or ScubaGoggles (Google). */
+export type ScubaOptions = {
+  source?: string;
+  platformTag?: string;
+  controlMap?: Record<string, MappedControl>;
+  fallbackControl?: MappedControl;
+};
+
 export function parseScubaResults(
   raw: string,
   engagementId: string,
   artifactPath: string,
+  options: ScubaOptions = {},
 ): { findings: Finding[]; artifactPath: string; summary: ScubaSummary } {
   // ScubaGear runs under PowerShell and frequently emits UTF-8 with a BOM.
   const parsed = JSON.parse(stripBom(raw.trim())) as Record<string, unknown>;
   if (!parsed || typeof parsed !== "object" || !(parsed.Results ?? parsed.results)) {
-    throw new Error("Not a recognized ScubaGear ScubaResults.json: missing a 'Results' object.");
+    throw new Error("Not a recognized SCuBA ScubaResults.json: missing a 'Results' object.");
   }
   const tenant = extractTenant(parsed);
   const controls = extractControls(parsed);
@@ -72,7 +81,7 @@ export function parseScubaResults(
     if (isFailure) failures += 1;
     if (isWarning) warnings += 1;
 
-    findings.push(controlToFinding(control, tenant, engagementId, artifactPath));
+    findings.push(controlToFinding(control, tenant, engagementId, artifactPath, options));
   }
 
   return {
@@ -136,16 +145,19 @@ function controlToFinding(
   tenant: string,
   engagementId: string,
   artifactPath: string,
+  options: ScubaOptions = {},
 ): Finding {
   const severity = severityFor(control.result, control.criticality);
   const requirement = control.requirement || "SCuBA baseline policy is not met.";
   const description = control.details
     ? `${requirement} ${control.details}`.trim()
     : requirement;
+  const source = options.source ?? "scuba";
+  const platformTag = options.platformTag ?? "m365";
   return {
     id: newId("fnd"),
     engagementId,
-    source: "scuba",
+    source,
     severity,
     title: `${control.id}: ${truncate(requirement, 140)}`,
     description,
@@ -153,8 +165,8 @@ function controlToFinding(
     cwe: [],
     cve: [],
     tags: [
-      "scuba",
-      "m365",
+      source,
+      platformTag,
       control.product.toLowerCase(),
       control.criticality.toLowerCase(),
       control.id.toLowerCase(),
@@ -162,7 +174,7 @@ function controlToFinding(
     evidenceRef: artifactPath,
     observedAt: nowIso(),
     raw: redact({ ...control, tenant }),
-    mappedControls: [mapScubaControl(control.product)],
+    mappedControls: [mapScubaControl(control.product, options.controlMap, options.fallbackControl)],
     createdAt: nowIso(),
   };
 }
@@ -271,8 +283,12 @@ export const SCUBA_FALLBACK_CONTROL: MappedControl = {
     "Apply the relevant SCuBA baseline setting, document any operational deviation, and re-run the assessment tool to confirm.",
 };
 
-export function mapScubaControl(product: string): MappedControl {
-  return SCUBA_CONTROL_MAP[product.toUpperCase()] ?? SCUBA_FALLBACK_CONTROL;
+export function mapScubaControl(
+  product: string,
+  controlMap: Record<string, MappedControl> = SCUBA_CONTROL_MAP,
+  fallback: MappedControl = SCUBA_FALLBACK_CONTROL,
+): MappedControl {
+  return controlMap[product.toUpperCase()] ?? fallback;
 }
 
 function productToken(controlId: string): string {

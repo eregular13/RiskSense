@@ -1,0 +1,74 @@
+import type { ReportSensor } from "./ingest";
+import { bloodhoundSensor } from "./bloodhound";
+import { forestDruidHealth, parseForestDruid } from "./forest-druid";
+import { iacSensor } from "./iac";
+import { prowlerSensor } from "./prowler";
+import { purpleKnightHealth, parsePurpleKnight } from "./purple-knight";
+import { scaSensor } from "./sca";
+import { scapSensor } from "./scap";
+import { scubaHealth, parseScubaResults } from "./scuba";
+import { scubaGogglesSensor } from "./scubagoggles";
+import { secretsSensor } from "./secrets";
+import { trivySensor } from "./trivy";
+import { vulnScannerSensor } from "./vuln-scanner";
+
+// The three original report sensors, adapted to the registry descriptor so the
+// engine, web UI, MCP server, and health list can treat every report sensor
+// uniformly.
+const scubaSensor: ReportSensor = {
+  id: "scuba",
+  label: "CISA SCuBA — M365 (ScubaGear)",
+  detail: scubaHealth().detail,
+  fixture: "lab/fixtures/scuba/ScubaResults.json",
+  parse: (raw, ctx) => {
+    const r = parseScubaResults(raw, ctx.engagementId, ctx.artifactPath);
+    return { findings: r.findings, summary: { ...r.summary } };
+  },
+  summaryMessage: (s) =>
+    `SCuBA ${s.tenant}: ${s.failures} fail, ${s.warnings} warn, ${s.passes} pass across ${s.policies} policies`,
+};
+
+const purpleKnightSensor: ReportSensor = {
+  id: "purple_knight",
+  label: "Purple Knight (AD)",
+  detail: purpleKnightHealth().detail,
+  fixture: "lab/fixtures/purple-knight/purple-knight-indicators.csv",
+  parse: (raw, ctx) => {
+    const r = parsePurpleKnight(raw, ctx.engagementId, ctx.artifactPath);
+    return { findings: r.findings, summary: { ...r.summary } };
+  },
+  summaryMessage: (s) =>
+    `Purple Knight ${s.forest}: ${s.failed} failed (${s.iocs} IOC), ${s.passed} passed across ${s.indicators} indicators`,
+};
+
+const forestDruidSensor: ReportSensor = {
+  id: "forest_druid",
+  label: "Forest Druid (Tier 0)",
+  detail: forestDruidHealth().detail,
+  fixture: "lab/fixtures/forest-druid/forest-druid-tier0-paths.csv",
+  parse: (raw, ctx) => {
+    const r = parseForestDruid(raw, ctx.engagementId, ctx.artifactPath);
+    return { findings: r.findings, summary: { ...r.summary } };
+  },
+  summaryMessage: (s) =>
+    `Forest Druid ${s.forest}: ${s.risky} risky Tier 0 path(s), ${s.approved} approved across ${s.paths} relationships`,
+};
+
+export const REPORT_SENSORS: ReportSensor[] = [
+  scubaSensor,
+  purpleKnightSensor,
+  forestDruidSensor,
+  prowlerSensor,
+  vulnScannerSensor,
+  scapSensor,
+  trivySensor,
+  scaSensor,
+  iacSensor,
+  secretsSensor,
+  scubaGogglesSensor,
+  bloodhoundSensor,
+];
+
+export function getReportSensor(id: string): ReportSensor | undefined {
+  return REPORT_SENSORS.find((sensor) => sensor.id === id);
+}

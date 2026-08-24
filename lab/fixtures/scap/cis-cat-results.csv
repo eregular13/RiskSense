@@ -1,0 +1,6 @@
+Rule,Title,Result,Severity,Host,Benchmark,Ident,Description,Fix
+xccdf_org.cisecurity_rule_1,Ensure SSH root login is disabled,fail,high,host01,CIS Ubuntu Linux 22.04,CCE-90000-1,"The SSH daemon permits root login.","Set PermitRootLogin no in sshd_config."
+xccdf_org.cisecurity_rule_2,Ensure auditd is installed and enabled,fail,medium,host01,CIS Ubuntu Linux 22.04,CCE-90000-2,"The audit daemon is not installed.","Install and enable auditd."
+xccdf_org.cisecurity_rule_3,Ensure password expiration is 365 days or less,fail,medium,host01,CIS Ubuntu Linux 22.04,CCE-90000-3,"Password expiration is not configured.","Set PASS_MAX_DAYS to 365 or less in login.defs."
+xccdf_org.cisecurity_rule_4,Ensure a host-based firewall is enabled,fail,high,host01,CIS Ubuntu Linux 22.04,CCE-90000-4,"The host firewall is inactive.","Enable ufw or nftables with a default-deny policy."
+xccdf_org.cisecurity_rule_5,Ensure only strong TLS ciphers are used,pass,medium,host01,CIS Ubuntu Linux 22.04,CCE-90000-5,"",""

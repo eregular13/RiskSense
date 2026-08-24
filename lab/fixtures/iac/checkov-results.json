@@ -1,0 +1,37 @@
+{
+  "check_type": "terraform",
+  "results": {
+    "failed_checks": [
+      {
+        "check_id": "CKV_AWS_20",
+        "check_name": "Ensure the S3 bucket does not allow public read access",
+        "resource": "aws_s3_bucket.data",
+        "file_path": "/main.tf",
+        "severity": "HIGH",
+        "guideline": "https://docs.bridgecrew.io/docs/s3_1-acl-read-permissions-everyone"
+      },
+      {
+        "check_id": "CKV_AWS_18",
+        "check_name": "Ensure the S3 bucket has access logging enabled",
+        "resource": "aws_s3_bucket.data",
+        "file_path": "/main.tf",
+        "severity": "LOW"
+      },
+      {
+        "check_id": "CKV_AWS_260",
+        "check_name": "Ensure no security groups allow ingress from 0.0.0.0:0 to port 22",
+        "resource": "aws_security_group.web",
+        "file_path": "/network.tf",
+        "severity": "MEDIUM"
+      }
+    ],
+    "passed_checks": [
+      {
+        "check_id": "CKV_AWS_21",
+        "check_name": "Ensure the S3 bucket has versioning enabled",
+        "resource": "aws_s3_bucket.data",
+        "file_path": "/main.tf"
+      }
+    ]
+  }
+}

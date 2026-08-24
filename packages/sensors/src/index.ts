@@ -33,14 +33,33 @@ export {
 } from "./forest-druid";
 export { parseCsvRecords, parseJsonRecords, redact, stripBom } from "./util";
 
+// Report-ingest framework + registry (the extensible path for new system types).
+export {
+  buildFinding,
+  normalizeToolSeverity,
+  downgrade,
+  type IngestContext,
+  type IngestResult,
+  type IngestSummary,
+  type ReportSensor,
+} from "./ingest";
+export { REPORT_SENSORS, getReportSensor } from "./registry";
+export { parseProwler } from "./prowler";
+export { parseVulnScanner } from "./vuln-scanner";
+export { parseScap } from "./scap";
+export { parseTrivy } from "./trivy";
+export { parseSca } from "./sca";
+export { parseIac } from "./iac";
+export { parseSecrets } from "./secrets";
+export { parseScubaGoggles } from "./scubagoggles";
+export { parseBloodHound } from "./bloodhound";
+
 import type { SensorHealth } from "@senseready/schema";
 import { externalHealth } from "./external";
-import { forestDruidHealth } from "./forest-druid";
 import { nucleiHealth } from "./nuclei";
 import { openAntHealth } from "./openant";
-import { purpleKnightHealth } from "./purple-knight";
-import { scubaHealth } from "./scuba";
 import { securityOnionHealth } from "./security-onion";
+import { REPORT_SENSORS } from "./registry";
 
 export function allSensorHealth(): SensorHealth[] {
   return [
@@ -48,8 +67,11 @@ export function allSensorHealth(): SensorHealth[] {
     securityOnionHealth(),
     openAntHealth(),
     externalHealth(),
-    scubaHealth(),
-    purpleKnightHealth(),
-    forestDruidHealth(),
+    ...REPORT_SENSORS.map((sensor) => ({
+      id: sensor.id,
+      label: sensor.label,
+      status: "ready" as const,
+      detail: sensor.detail,
+    })),
   ];
 }

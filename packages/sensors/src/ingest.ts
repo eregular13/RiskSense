@@ -1,0 +1,82 @@
+import type { Finding, Severity } from "@senseready/schema";
+import { newId, nowIso, redact } from "./util";
+
+export type IngestContext = { engagementId: string; artifactPath: string };
+export type IngestSummary = Record<string, number | string>;
+export type IngestResult = { findings: Finding[]; summary: IngestSummary };
+
+/**
+ * A report-ingest sensor: a self-contained descriptor that turns an exported
+ * report (CSV/JSON/etc.) into normalized findings with pre-mapped controls.
+ * Adding a new system type to the platform is one descriptor + registry entry;
+ * scope enforcement, file reading, persistence, and run recording are handled
+ * centrally by the engine.
+ */
+export type ReportSensor = {
+  id: string;
+  label: string;
+  detail: string;
+  /** Repo-relative path to the bundled lab fixture used when no report is supplied. */
+  fixture: string;
+  parse: (raw: string, ctx: IngestContext) => IngestResult;
+  summaryMessage: (summary: IngestSummary) => string;
+};
+
+export function buildFinding(input: {
+  ctx: IngestContext;
+  source: string;
+  severity: Severity;
+  title: string;
+  description: string;
+  asset: string;
+  tags?: string[];
+  cwe?: string[];
+  cve?: string[];
+  mappedControls: Finding["mappedControls"];
+  raw?: unknown;
+}): Finding {
+  return {
+    id: newId("fnd"),
+    engagementId: input.ctx.engagementId,
+    source: input.source,
+    severity: input.severity,
+    title: input.title,
+    description: input.description.trim(),
+    asset: input.asset,
+    cwe: input.cwe ?? [],
+    cve: input.cve ?? [],
+    tags: (input.tags ?? []).filter(Boolean),
+    evidenceRef: input.ctx.artifactPath,
+    observedAt: nowIso(),
+    raw: redact(input.raw ?? {}),
+    mappedControls: input.mappedControls,
+    createdAt: nowIso(),
+  };
+}
+
+const SEVERITY_ORDER: Severity[] = ["info", "low", "medium", "high", "critical"];
+
+/** Normalize a wide range of tool severity strings/scores to our scale. */
+export function normalizeToolSeverity(value: unknown): Severity {
+  const raw = String(value ?? "").trim().toLowerCase();
+  if (["critical", "crit"].includes(raw)) return "critical";
+  if (["high", "important", "error"].includes(raw)) return "high";
+  if (["medium", "moderate", "warning", "warn", "med"].includes(raw)) return "medium";
+  if (["low", "minor", "note", "notice"].includes(raw)) return "low";
+  if (["info", "informational", "unknown", "none", "negligible"].includes(raw)) return "info";
+  const numeric = Number(raw);
+  if (Number.isFinite(numeric)) {
+    // CVSS-style 0-10 banding.
+    if (numeric >= 9) return "critical";
+    if (numeric >= 7) return "high";
+    if (numeric >= 4) return "medium";
+    if (numeric > 0) return "low";
+    return "info";
+  }
+  return "info";
+}
+
+export function downgrade(severity: Severity, steps = 1): Severity {
+  const rank = Math.max(1, SEVERITY_ORDER.indexOf(severity) - steps);
+  return SEVERITY_ORDER[rank]!;
+}
