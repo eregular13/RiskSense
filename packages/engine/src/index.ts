@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { applyMappings, buildGrcPlan } from "@senseready/controls";
@@ -42,8 +43,25 @@ function newId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
 }
 
+// Content-derived id so re-ingesting the same report upserts the same rows
+// instead of duplicating findings (and inflating the plan/export bundle).
+function stableFindingId(finding: Finding): string {
+  const key = [
+    finding.engagementId,
+    finding.source,
+    finding.severity,
+    finding.title,
+    finding.asset,
+    finding.description,
+  ].join("\u0000");
+  return `fnd_${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
+}
+
 function persistFindings(engagement: Engagement, findings: Finding[]): Finding[] {
-  const mapped = applyMappings(findings);
+  const mapped = applyMappings(findings).map((finding) => ({
+    ...finding,
+    id: stableFindingId(finding),
+  }));
   insertFindings(mapped);
   const nextStatus =
     engagement.status === "exported" ? "exported" : mapped.length ? "collecting" : engagement.status;
