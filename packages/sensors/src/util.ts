@@ -148,20 +148,57 @@ function findHeaderIndex(rows: string[][], hints?: string[]): number {
 
 /**
  * Parse a JSON document (array, or object holding an array under one of
- * `arrayKeys`) into records with lowercased string values.
+ * `arrayKeys`) into records. Nested objects/arrays are flattened into dotted,
+ * lowercased keys (e.g. `finding_info.title`, `resources.0.uid`, `cloud.provider`)
+ * so real nested exports (Prowler OCSF, etc.) are addressable, not stringified to
+ * `[object Object]`.
  */
 export function parseJsonRecords(raw: string, arrayKeys: string[]): Record<string, string>[] {
   const parsed = JSON.parse(stripBom(raw.trim())) as unknown;
   const rows = Array.isArray(parsed) ? parsed : extractJsonArray(parsed, arrayKeys);
   return rows
     .filter((row): row is Record<string, unknown> => Boolean(row) && typeof row === "object")
-    .map((row) => {
-      const out: Record<string, string> = {};
-      for (const [key, value] of Object.entries(row)) {
-        out[key.toLowerCase()] = value == null ? "" : String(value);
+    .map((row) => flattenRecord(row));
+}
+
+function flattenRecord(obj: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  const setIfEmpty = (key: string, value: string) => {
+    if (out[key] === undefined || out[key] === "") out[key] = value;
+  };
+
+  const walk = (value: unknown, prefix: string, depth: number): void => {
+    if (value === null || value === undefined) {
+      setIfEmpty(prefix, "");
+      return;
+    }
+    if (Array.isArray(value)) {
+      const scalars = value.every((item) => item === null || typeof item !== "object");
+      if (scalars) {
+        setIfEmpty(prefix, value.map((item) => String(item ?? "")).join(", "));
+      } else if (depth < 4) {
+        value.slice(0, 5).forEach((item, index) => walk(item, `${prefix}.${index}`, depth + 1));
+        // Expose the first element's fields under the bare prefix for convenience.
+        if (value[0] && typeof value[0] === "object") walk(value[0], prefix, depth + 1);
       }
-      return out;
-    });
+      return;
+    }
+    if (typeof value === "object") {
+      if (depth >= 4) {
+        setIfEmpty(prefix, JSON.stringify(value));
+        return;
+      }
+      for (const [key, nested] of Object.entries(value as Record<string, unknown>)) {
+        const next = prefix ? `${prefix}.${key.toLowerCase()}` : key.toLowerCase();
+        walk(nested, next, depth + 1);
+      }
+      return;
+    }
+    setIfEmpty(prefix, String(value));
+  };
+
+  for (const [key, value] of Object.entries(obj)) walk(value, key.toLowerCase(), 0);
+  return out;
 }
 
 function extractJsonArray(parsed: unknown, arrayKeys: string[]): unknown[] {

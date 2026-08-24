@@ -1,5 +1,12 @@
 import { ENDPOINT_PROTECTION } from "./common-controls";
-import { buildFinding, normalizeToolSeverity, parseRecords, type IngestResult, type ReportSensor } from "./ingest";
+import {
+  buildFinding,
+  normalizeToolSeverity,
+  parseRecords,
+  statusIn,
+  type IngestResult,
+  type ReportSensor,
+} from "./ingest";
 import { fieldGetter } from "./util";
 
 export function parseEdr(raw: string, ctx: { engagementId: string; artifactPath: string }): IngestResult {
@@ -22,7 +29,8 @@ export function parseEdr(raw: string, ctx: { engagementId: string; artifactPath:
 
     const threat = get("detection", "threat", "malware", "name", "finding", "signature");
     const coverage = get("coverage", "protected", "agent", "agent status", "onboarded");
-    const uncovered = coverage !== "" && /(no|false|unprotected|offline|not.?installed|missing)/.test(coverage.toLowerCase());
+    // Exact tokens only, so benign values like "normal" / "known good" are not read as uncovered.
+    const uncovered = statusIn(coverage, ["no", "false", "unprotected", "offline", "not installed", "missing", "none", "0"]);
 
     if (threat) {
       detections += 1;
@@ -74,5 +82,5 @@ export const edrSensor: ReportSensor = {
   fixture: "lab/fixtures/edr/edr-detections.csv",
   parse: parseEdr,
   summaryMessage: (s) => `EDR: ${s.detections} detections across ${s.endpoints} endpoints`,
-  cisControls: ["10", "13"],
+  cisControls: ["10"],
 };

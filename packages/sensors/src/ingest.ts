@@ -67,8 +67,6 @@ export function buildFinding(input: {
   };
 }
 
-const SEVERITY_ORDER: Severity[] = ["info", "low", "medium", "high", "critical"];
-
 /** Normalize a wide range of tool severity strings/scores to our scale. */
 export function normalizeToolSeverity(value: unknown): Severity {
   const raw = String(value ?? "").trim().toLowerCase();
@@ -89,7 +87,17 @@ export function normalizeToolSeverity(value: unknown): Severity {
   return "info";
 }
 
-export function downgrade(severity: Severity, steps = 1): Severity {
-  const rank = Math.max(1, SEVERITY_ORDER.indexOf(severity) - steps);
-  return SEVERITY_ORDER[rank]!;
+/** Normalize a status token for exact comparison (lowercase, collapse separators). */
+export function normalizeToken(value: string): string {
+  return value.trim().toLowerCase().replace(/[\s_-]+/g, " ");
+}
+
+/**
+ * Exact whole-string status match against a set of tokens. Avoids the substring
+ * bug class where a negated status ("incomplete", "non-compliant", "not
+ * encrypted", "unresolved") matches its positive token via `regex.test`.
+ */
+export function statusIn(value: string, tokens: string[]): boolean {
+  const normalized = normalizeToken(value);
+  return tokens.some((token) => normalizeToken(token) === normalized);
 }

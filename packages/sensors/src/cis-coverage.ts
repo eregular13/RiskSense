@@ -1,3 +1,4 @@
+import type { Finding } from "@senseready/schema";
 import { nucleiHealth } from "./nuclei";
 import { openAntHealth } from "./openant";
 import { REPORT_SENSORS } from "./registry";
@@ -28,6 +29,9 @@ export const CIS_CONTROLS: CisControl[] = [
   { control: "18", title: "Penetration Testing", safeguards: 5 },
 ];
 
+// Sources whose evidence is self-reported rather than independently observed.
+const SELF_ASSERTED_SOURCES = new Set(["attestation"]);
+
 // Non-registry (collect-time) sensors and the CIS controls they evidence.
 const NON_REGISTRY_COVERAGE: Array<{ id: string; label: string; cisControls: string[] }> = [
   { id: nucleiHealth().id, label: nucleiHealth().label, cisControls: ["7", "16"] },
@@ -36,43 +40,91 @@ const NON_REGISTRY_COVERAGE: Array<{ id: string; label: string; cisControls: str
   { id: externalHealth().id, label: externalHealth().label, cisControls: ["2"] },
 ];
 
+export type CoverageTier = "evidenced" | "self_asserted" | "none";
+
 export type CisControlCoverage = CisControl & {
-  covered: boolean;
-  sensors: Array<{ id: string; label: string }>;
+  tier: CoverageTier;
+  sensors: Array<{ id: string; label: string; selfAsserted: boolean }>;
 };
 
 export type CisCoverage = {
+  /** "supported" = sensor capability (not client-specific); "engagement" = computed from ingested findings. */
+  mode: "supported" | "engagement";
   controls: CisControlCoverage[];
   totalControls: number;
-  coveredControls: number;
   totalSafeguards: number;
+  evidencedControls: number;
+  selfAssertedControls: number;
+  blindSpots: number;
 };
 
-/** Compute which of the 18 CIS v8.1 Controls have at least one sensor producing evidence. */
-export function cisCoverage(): CisCoverage {
-  const byControl = new Map<string, Array<{ id: string; label: string }>>();
-  const add = (control: string, sensor: { id: string; label: string }) => {
-    const list = byControl.get(control) ?? [];
-    if (!list.some((s) => s.id === sensor.id)) list.push(sensor);
-    byControl.set(control, list);
-  };
-
-  for (const sensor of REPORT_SENSORS) {
-    for (const control of sensor.cisControls ?? []) add(control, { id: sensor.id, label: sensor.label });
-  }
-  for (const sensor of NON_REGISTRY_COVERAGE) {
-    for (const control of sensor.cisControls) add(control, { id: sensor.id, label: sensor.label });
+function build(
+  mode: "supported" | "engagement",
+  contributions: Array<{ control: string; id: string; label: string; selfAsserted: boolean }>,
+): CisCoverage {
+  const byControl = new Map<string, CisControlCoverage["sensors"]>();
+  for (const c of contributions) {
+    const list = byControl.get(c.control) ?? [];
+    if (!list.some((s) => s.id === c.id)) list.push({ id: c.id, label: c.label, selfAsserted: c.selfAsserted });
+    byControl.set(c.control, list);
   }
 
   const controls = CIS_CONTROLS.map((control) => {
     const sensors = byControl.get(control.control) ?? [];
-    return { ...control, covered: sensors.length > 0, sensors };
+    const tier: CoverageTier = sensors.some((s) => !s.selfAsserted)
+      ? "evidenced"
+      : sensors.length
+        ? "self_asserted"
+        : "none";
+    return { ...control, tier, sensors };
   });
 
   return {
+    mode,
     controls,
     totalControls: controls.length,
-    coveredControls: controls.filter((c) => c.covered).length,
     totalSafeguards: CIS_CONTROLS.reduce((sum, c) => sum + c.safeguards, 0),
+    evidencedControls: controls.filter((c) => c.tier === "evidenced").length,
+    selfAssertedControls: controls.filter((c) => c.tier === "self_asserted").length,
+    blindSpots: controls.filter((c) => c.tier === "none").length,
   };
+}
+
+/**
+ * Capability coverage: which of the 18 CIS v8.1 Controls a configured sensor
+ * *could* evidence. This is NOT per-client assurance — an engagement only covers
+ * a control once a report is actually ingested (see {@link cisCoverageForFindings}).
+ */
+export function cisCoverage(): CisCoverage {
+  const contributions: Array<{ control: string; id: string; label: string; selfAsserted: boolean }> = [];
+  for (const sensor of REPORT_SENSORS) {
+    const selfAsserted = SELF_ASSERTED_SOURCES.has(sensor.id);
+    for (const control of sensor.cisControls ?? []) {
+      contributions.push({ control, id: sensor.id, label: sensor.label, selfAsserted });
+    }
+  }
+  for (const sensor of NON_REGISTRY_COVERAGE) {
+    for (const control of sensor.cisControls) {
+      contributions.push({ control, id: sensor.id, label: sensor.label, selfAsserted: false });
+    }
+  }
+  return build("supported", contributions);
+}
+
+function cisFamily(cis: string): string {
+  return cis.replace(/^cis\s*/i, "").trim().split(".")[0] ?? "";
+}
+
+/** Engagement-scoped coverage: computed from the findings actually ingested. */
+export function cisCoverageForFindings(findings: Finding[]): CisCoverage {
+  const contributions: Array<{ control: string; id: string; label: string; selfAsserted: boolean }> = [];
+  for (const finding of findings) {
+    const selfAsserted = SELF_ASSERTED_SOURCES.has(finding.source);
+    for (const control of finding.mappedControls) {
+      const family = cisFamily(control.cis);
+      if (!family) continue;
+      contributions.push({ control: family, id: finding.source, label: finding.source, selfAsserted });
+    }
+  }
+  return build("engagement", contributions);
 }

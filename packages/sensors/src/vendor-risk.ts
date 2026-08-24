@@ -21,10 +21,12 @@ export function parseVendorRisk(raw: string, ctx: { engagementId: string; artifa
     recognized += 1;
     vendors += 1;
 
-    const grade = get("grade", "rating", "letter").trim().toUpperCase().charAt(0);
-    const score = Number(get("score", "rating score", "security score").replace(/[^0-9.]/g, ""));
-    const severity = ratingSeverity(grade, Number.isFinite(score) ? score : null);
-    if (!severity) continue; // A/B or high score -> acceptable
+    const gradeRaw = get("grade", "letter").trim();
+    const grade = /^[A-F]$/i.test(gradeRaw.charAt(0)) ? gradeRaw.charAt(0).toUpperCase() : "";
+    const scoreRaw = get("score", "security score", "rating score", "rating").replace(/[^0-9.]/g, "");
+    const score = scoreRaw === "" ? null : Number(scoreRaw);
+    const severity = ratingSeverity(grade, score);
+    if (!severity) continue; // A/B, acceptable score, or not-assessed (no grade/score) -> skip
 
     findings.push(
       buildFinding({
@@ -56,7 +58,10 @@ function ratingSeverity(grade: string, score: number | null): Severity | null {
   if (grade === "D") return "high";
   if (grade === "C") return "medium";
   if (grade === "A" || grade === "B") return null;
-  if (score !== null) {
+  // Only band a numeric score on a recognized 0-100 scale. Anything else
+  // (blank score, or an out-of-range value like a BitSight 250-900 rating) is
+  // "not assessed" rather than a fabricated finding.
+  if (score !== null && score >= 0 && score <= 100) {
     if (score < 60) return "critical";
     if (score < 70) return "high";
     if (score < 80) return "medium";

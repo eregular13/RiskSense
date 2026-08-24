@@ -18,6 +18,7 @@ export function parseAttestation(raw: string, ctx: { engagementId: string; artif
 
   let met = 0;
   let gaps = 0;
+  let notAssessed = 0;
   let recognized = 0;
   const findings = [];
 
@@ -31,6 +32,11 @@ export function parseAttestation(raw: string, ctx: { engagementId: string; artif
     const status = normalizeStatus(get("status", "result", "response", "implementation"));
     if (status === "met" || status === "na") {
       met += 1;
+      continue;
+    }
+    // A blank/unrecognized status is "not yet assessed", not a hard failure.
+    if (status === "unknown") {
+      notAssessed += 1;
       continue;
     }
     gaps += 1;
@@ -57,7 +63,7 @@ export function parseAttestation(raw: string, ctx: { engagementId: string; artif
     throw new Error("Not a recognized control-attestation export: expected a 'Safeguard'/'Control' and 'Status' column.");
   }
 
-  return { findings, summary: { safeguards: met + gaps, met, gaps } };
+  return { findings, summary: { safeguards: met + gaps + notAssessed, met, gaps, notAssessed } };
 }
 
 function attestationControl(
@@ -84,15 +90,22 @@ function cisRef(safeguard: string): string {
   return /^cis\b/i.test(trimmed) ? trimmed : `CIS ${trimmed}`;
 }
 
-function normalizeStatus(value: string): "met" | "partial" | "not_met" | "na" {
+function normalizeStatus(value: string): "met" | "partial" | "not_met" | "na" | "unknown" {
   const status = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
-  if (["met", "implemented", "yes", "compliant", "pass", "in_place"].includes(status)) return "met";
+  if (["met", "implemented", "yes", "compliant", "pass", "passed", "in_place"].includes(status)) return "met";
   if (["partial", "partially_implemented", "partially", "in_progress"].includes(status)) return "partial";
   if (["na", "n_a", "not_applicable", "exempt"].includes(status)) return "na";
-  return "not_met"; // not-met / no / non-compliant / blank default to a gap
+  if (
+    ["not_met", "no", "non_compliant", "noncompliant", "fail", "failed", "not_implemented", "gap", "open"].includes(
+      status,
+    )
+  ) {
+    return "not_met";
+  }
+  return "unknown"; // blank or unrecognized -> not yet assessed (excluded, not a gap)
 }
 
-function severityFor(status: "met" | "partial" | "not_met" | "na", explicit: string): Severity {
+function severityFor(status: "met" | "partial" | "not_met" | "na" | "unknown", explicit: string): Severity {
   const raw = explicit.trim().toLowerCase();
   if (["critical", "high", "medium", "low", "info"].includes(raw)) return raw as Severity;
   return status === "partial" ? "medium" : "high";

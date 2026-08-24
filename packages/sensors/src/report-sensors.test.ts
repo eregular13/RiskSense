@@ -187,13 +187,96 @@ describe("blind-spot technical sensors", () => {
 });
 
 describe("CIS v8.1 coverage", () => {
-  it("covers all 18 controls with at least one sensor (no blind spots)", () => {
+  it("has no blind spots, with Control 17 honestly marked self-asserted (attestation only)", () => {
     const coverage = cisCoverage();
     expect(coverage.totalControls).toBe(18);
     expect(coverage.totalSafeguards).toBe(153);
-    const blindSpots = coverage.controls.filter((c) => !c.covered).map((c) => c.control);
-    expect(blindSpots).toEqual([]);
-    expect(coverage.coveredControls).toBe(18);
+    expect(coverage.blindSpots).toBe(0);
+    // Incident Response has no technical sensor — it must be self-asserted, not "evidenced".
+    const ir = coverage.controls.find((c) => c.control === "17");
+    expect(ir?.tier).toBe("self_asserted");
+    expect(coverage.evidencedControls).toBe(17);
+    expect(coverage.selfAssertedControls).toBe(1);
+  });
+
+  it("every sensor's declared cisControls is a superset of what its fixture emits", () => {
+    for (const sensor of REPORT_SENSORS) {
+      const { findings } = sensor.parse(read(sensor.fixture), ctx(sensor.fixture));
+      const emitted = new Set(
+        findings.flatMap((f) => f.mappedControls.map((c) => c.cis.replace(/^CIS\s*/i, "").split(".")[0])),
+      );
+      const declared = new Set(sensor.cisControls ?? []);
+      for (const family of emitted) {
+        expect(declared.has(family), `${sensor.id} emits CIS ${family} but does not declare it`).toBe(true);
+      }
+    }
+  });
+});
+
+describe("regression: exact status matching and honest severities", () => {
+  it("training: 'incomplete' is a gap even without a phishing failure (substring bug)", () => {
+    const { findings } = parseTraining("User,Status,Phishing\nalice,incomplete,pass\n", ctx("x"));
+    expect(findings).toHaveLength(1);
+  });
+
+  it("netdevice: 'non-compliant' is a failed check (substring bug)", () => {
+    const { findings } = parseNetDevice("Device,Check,Status\nsw1,Weak config,non-compliant\n", ctx("x"));
+    expect(findings).toHaveLength(1);
+  });
+
+  it("pentest: 'unresolved' / 'not fixed' stay open (substring bug)", () => {
+    expect(parsePentest("Title,Status\nXSS,unresolved\n", ctx("x")).findings).toHaveLength(1);
+    expect(parsePentest("Title,Status\nXSS,not fixed\n", ctx("x")).findings).toHaveLength(1);
+  });
+
+  it("backup: 'not encrypted' and 'completed with errors' are flagged (substring bug)", () => {
+    const { findings } = parseBackup(
+      "System,Status,Encrypted\nfs1,success,not encrypted\nfs2,completed with errors,true\n",
+      ctx("x"),
+    );
+    expect(findings).toHaveLength(2);
+  });
+
+  it("edr: benign coverage values ('normal', 'known good') are not flagged as uncovered", () => {
+    const { findings } = parseEdr(
+      "Host,Detection,Coverage\nh1,,normal\nh2,,known good\nh3,,no\n",
+      ctx("x"),
+    );
+    expect(findings).toHaveLength(1); // only h3 (coverage=no)
+    expect(findings[0]?.title).toContain("h3");
+  });
+
+  it("vendor risk: a well-rated or unrated vendor is not fabricated into a critical finding", () => {
+    expect(parseVendorRisk("Vendor,Grade,Issues\nGoodCo,A,none\n", ctx("x")).findings).toHaveLength(0);
+    expect(parseVendorRisk("Vendor,Rating\nBitCo,720\n", ctx("x")).findings).toHaveLength(0);
+    expect(parseVendorRisk("Vendor,Criticality\nUnknownCo,high\n", ctx("x")).findings).toHaveLength(0);
+  });
+
+  it("attestation: a blank/unknown status is not-assessed, not a high gap", () => {
+    const { findings, summary } = parseAttestation(
+      "Safeguard,Title,Status\n1.1,Asset inventory,\n2.1,Software inventory,not-met\n",
+      ctx("x"),
+    );
+    expect(findings).toHaveLength(1); // only the explicit not-met
+    expect(summary).toMatchObject({ gaps: 1, notAssessed: 1 });
+  });
+
+  it("prowler: parses a nested OCSF-shaped JSON finding (not stringified)", () => {
+    const ocsf = JSON.stringify([
+      {
+        severity: "High",
+        status_code: "FAIL",
+        finding_info: { title: "S3 bucket is public", uid: "abc" },
+        cloud: { provider: "aws", region: "us-east-1" },
+        resources: [{ uid: "arn:aws:s3:::demo" }],
+        risk_details: "Publicly readable bucket.",
+      },
+    ]);
+    const { findings } = parseProwler(ocsf, ctx("x"));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.title).toBe("S3 bucket is public");
+    expect(findings[0]?.severity).toBe("high");
+    expect(findings[0]?.asset).toContain("arn:aws:s3:::demo");
   });
 });
 

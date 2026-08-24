@@ -101,5 +101,5 @@ export const scaSensor: ReportSensor = {
   fixture: "lab/fixtures/sca/osv-scanner.json",
   parse: parseSca,
   summaryMessage: (s) => `SCA: ${s.vulnerabilities} vulnerable dependencies`,
-  cisControls: ["2", "16"],
+  cisControls: ["16"],
 };

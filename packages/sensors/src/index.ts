@@ -37,14 +37,16 @@ export { parseCsvRecords, parseJsonRecords, redact, stripBom } from "./util";
 export {
   buildFinding,
   normalizeToolSeverity,
-  downgrade,
+  normalizeToken,
+  statusIn,
+  parseRecords,
   type IngestContext,
   type IngestResult,
   type IngestSummary,
   type ReportSensor,
 } from "./ingest";
 export { REPORT_SENSORS, getReportSensor } from "./registry";
-export { cisCoverage, CIS_CONTROLS, type CisCoverage } from "./cis-coverage";
+export { cisCoverage, cisCoverageForFindings, CIS_CONTROLS, type CisCoverage } from "./cis-coverage";
 export { parseAttestation } from "./attestation";
 export { parseAssetInventory } from "./asset-inventory";
 export { parseBackup } from "./backup";

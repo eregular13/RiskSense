@@ -1,6 +1,6 @@
 import type { Severity } from "@senseready/schema";
 import { DATA_RECOVERY } from "./common-controls";
-import { buildFinding, parseRecords, type IngestResult, type ReportSensor } from "./ingest";
+import { buildFinding, parseRecords, statusIn, type IngestResult, type ReportSensor } from "./ingest";
 import { fieldGetter } from "./util";
 
 export function parseBackup(raw: string, ctx: { engagementId: string; artifactPath: string }): IngestResult {
@@ -20,10 +20,11 @@ export function parseBackup(raw: string, ctx: { engagementId: string; artifactPa
     recognized += 1;
     systems += 1;
 
-    const status = get("status", "result", "backup status", "state").toLowerCase();
+    const status = get("status", "result", "backup status", "state");
     const encrypted = truthy(get("encrypted", "encryption"));
     const tested = truthy(get("tested", "restore tested", "recovery tested"));
-    const failing = status !== "" && !/(success|ok|completed|healthy|passed)/.test(status);
+    // "completed with errors" is not exactly "completed", so it counts as failing.
+    const failing = status.trim() !== "" && !statusIn(status, ["success", "ok", "completed", "healthy", "passed"]);
 
     const issues: string[] = [];
     let severity: Severity = "low";
@@ -64,9 +65,9 @@ export function parseBackup(raw: string, ctx: { engagementId: string; artifactPa
 }
 
 function truthy(value: string): boolean | null {
-  const raw = value.trim().toLowerCase();
-  if (raw === "") return null;
-  return /(true|yes|enabled|encrypted|passed|1)/.test(raw);
+  if (value.trim() === "") return null;
+  // Exact match so "not encrypted" / "unencrypted" are not read as true.
+  return statusIn(value, ["true", "yes", "y", "enabled", "encrypted", "passed", "1"]);
 }
 
 const ORDER: Severity[] = ["info", "low", "medium", "high", "critical"];

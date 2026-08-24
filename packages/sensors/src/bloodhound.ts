@@ -93,5 +93,5 @@ export const bloodhoundSensor: ReportSensor = {
   fixture: "lab/fixtures/bloodhound/bloodhound-paths.csv",
   parse: parseBloodHound,
   summaryMessage: (s) => `BloodHound: ${s.paths} attack paths`,
-  cisControls: ["5", "6"],
+  cisControls: ["5"],
 };

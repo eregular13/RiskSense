@@ -62,7 +62,7 @@ const forestDruidSensor: ReportSensor = {
   },
   summaryMessage: (s) =>
     `Forest Druid ${s.forest}: ${s.risky} risky Tier 0 path(s), ${s.approved} approved across ${s.paths} relationships`,
-  cisControls: ["5", "6"],
+  cisControls: ["5"],
 };
 
 export const REPORT_SENSORS: ReportSensor[] = [

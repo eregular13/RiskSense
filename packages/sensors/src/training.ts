@@ -1,6 +1,6 @@
 import type { Severity } from "@senseready/schema";
 import { SECURITY_AWARENESS } from "./common-controls";
-import { buildFinding, parseRecords, type IngestResult, type ReportSensor } from "./ingest";
+import { buildFinding, parseRecords, statusIn, type IngestResult, type ReportSensor } from "./ingest";
 import { fieldGetter } from "./util";
 
 /** Security awareness training / phishing-simulation completion records (LMS, KnowBe4, etc.). */
@@ -21,9 +21,15 @@ export function parseTraining(raw: string, ctx: { engagementId: string; artifact
     recognized += 1;
     users += 1;
 
-    const status = get("status", "completion", "completed").toLowerCase();
-    const phishFailed = /(fail|failed|clicked|yes|true)/.test(get("phishing", "phish failed", "clicked", "phish result").toLowerCase());
-    const complete = /(complete|completed|passed|done|yes)/.test(status);
+    const status = get("status", "completion", "completed");
+    const phishFailed = statusIn(get("phishing", "phish failed", "clicked", "phish result"), [
+      "fail",
+      "failed",
+      "clicked",
+      "yes",
+      "true",
+    ]);
+    const complete = statusIn(status, ["complete", "completed", "passed", "done", "yes"]);
 
     let severity: Severity | null = null;
     const reasons: string[] = [];
@@ -31,8 +37,8 @@ export function parseTraining(raw: string, ctx: { engagementId: string; artifact
       severity = "high";
       reasons.push("failed a phishing simulation");
     }
-    if (!complete && status !== "") {
-      severity = severity ?? (/(overdue|expired)/.test(status) ? "medium" : "low");
+    if (!complete && status.trim() !== "") {
+      severity = severity ?? (statusIn(status, ["overdue", "expired"]) ? "medium" : "low");
       reasons.push(`training is ${status}`);
     }
     if (!severity) continue;

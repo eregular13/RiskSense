@@ -1,5 +1,12 @@
 import { NETWORK_DEVICE_MGMT } from "./common-controls";
-import { buildFinding, normalizeToolSeverity, parseRecords, type IngestResult, type ReportSensor } from "./ingest";
+import {
+  buildFinding,
+  normalizeToolSeverity,
+  parseRecords,
+  statusIn,
+  type IngestResult,
+  type ReportSensor,
+} from "./ingest";
 import { fieldGetter } from "./util";
 
 /** Network device configuration audit (Nipper, RANCID/Batfish, router/firewall hardening checks). */
@@ -21,8 +28,9 @@ export function parseNetDevice(raw: string, ctx: { engagementId: string; artifac
     if (!device && !check) continue;
     recognized += 1;
     checks += 1;
-    const status = get("status", "result", "outcome").toLowerCase();
-    if (/(pass|passed|ok|compliant)/.test(status)) continue;
+    if (statusIn(get("status", "result", "outcome"), ["pass", "passed", "ok", "compliant", "not applicable", "n/a"])) {
+      continue;
+    }
     failed += 1;
 
     findings.push(

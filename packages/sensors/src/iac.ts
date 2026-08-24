@@ -63,5 +63,5 @@ export const iacSensor: ReportSensor = {
   fixture: "lab/fixtures/iac/checkov-results.json",
   parse: parseIac,
   summaryMessage: (s) => `IaC scan: ${s.failedChecks} failed checks`,
-  cisControls: ["4", "16"],
+  cisControls: ["16"],
 };

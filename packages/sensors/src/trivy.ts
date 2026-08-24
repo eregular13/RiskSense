@@ -88,5 +88,5 @@ export const trivySensor: ReportSensor = {
   fixture: "lab/fixtures/trivy/trivy-report.json",
   parse: parseTrivy,
   summaryMessage: (s) => `Trivy: ${s.vulnerabilities} image vulnerabilities, ${s.misconfigurations} misconfigurations`,
-  cisControls: ["4", "7", "16"],
+  cisControls: ["4", "16"],
 };

@@ -56,4 +56,17 @@ describe("parseJsonRecords", () => {
   it("returns an empty array when no recognized array is present", () => {
     expect(parseJsonRecords('{"meta":{}}', ["indicators"])).toEqual([]);
   });
+
+  it("flattens nested objects and arrays into dotted keys (real nested exports)", () => {
+    const rows = parseJsonRecords(
+      '[{"finding_info":{"title":"X"},"resources":[{"uid":"r1"}],"cloud":{"provider":"aws"}}]',
+      ["findings"],
+    );
+    expect(rows[0]).toMatchObject({
+      "finding_info.title": "X",
+      "resources.0.uid": "r1",
+      "resources.uid": "r1",
+      "cloud.provider": "aws",
+    });
+  });
 });

@@ -36,10 +36,18 @@ export function parseProwler(raw: string, ctx: { engagementId: string; artifactP
     if (status && !status.includes("fail") && !status.includes("alarm")) continue; // skip MANUAL/INFO
     failed += 1;
 
-    const provider = get("provider", "cloud", "cloud_provider") || "cloud";
-    const service = get("service_name", "service", "servicename");
-    const region = get("region", "location");
-    const resource = get("resource_uid", "resource_id", "resource_arn", "resource", "resourceid");
+    const provider = get("provider", "cloud", "cloud_provider", "cloud.provider") || "cloud";
+    const service = get("service_name", "service", "servicename", "resources.group.name");
+    const region = get("region", "location", "cloud.region");
+    const resource = get(
+      "resource_uid",
+      "resource_id",
+      "resource_arn",
+      "resource",
+      "resourceid",
+      "resources.uid",
+      "resources.0.uid",
+    );
     const remediation = get("remediation_recommendation_text", "remediation", "remediation.recommendation.text");
     const risk = get("risk", "status_extended", "description", "statusextended");
 

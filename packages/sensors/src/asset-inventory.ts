@@ -1,5 +1,5 @@
 import { ASSET_INVENTORY } from "./common-controls";
-import { buildFinding, parseRecords, type IngestResult, type ReportSensor } from "./ingest";
+import { buildFinding, parseRecords, statusIn, type IngestResult, type ReportSensor } from "./ingest";
 import { fieldGetter } from "./util";
 
 export function parseAssetInventory(raw: string, ctx: { engagementId: string; artifactPath: string }): IngestResult {
@@ -18,12 +18,20 @@ export function parseAssetInventory(raw: string, ctx: { engagementId: string; ar
     if (!name) continue;
     recognized += 1;
     assets += 1;
-    const status = get("status", "management", "state", "managed", "authorized").toLowerCase();
-    // Match the negative statuses explicitly ("unmanaged" contains "managed").
-    const flagged = /(unmanaged|unauthorized|unknown|rogue|unapproved|denied|not[\s-]?managed|not[\s-]?authorized)/.test(status);
-    if (!flagged) continue;
+    const statusText = get("status", "management", "state").toLowerCase();
+    const managedField = get("managed");
+    const authorizedField = get("authorized", "authorised");
+    // Descriptive status words ("unmanaged" contains "managed", so match explicitly)…
+    const wordUnauthorized = /(unauthorized|unauthorised|rogue|denied|unapproved)/.test(statusText);
+    const wordUnmanaged = /(unmanaged|unknown|not[\s-]?managed|not[\s-]?authorized)/.test(statusText) || wordUnauthorized;
+    // …or explicit boolean managed/authorized columns.
+    const fieldUnmanaged = managedField !== "" && statusIn(managedField, ["false", "no", "n", "0"]);
+    const fieldUnauthorized = authorizedField !== "" && statusIn(authorizedField, ["false", "no", "n", "0", "denied"]);
 
-    const unauthorized = /(unauthorized|rogue|denied|unapproved)/.test(status);
+    const unauthorized = wordUnauthorized || fieldUnauthorized;
+    const unmanaged = wordUnmanaged || fieldUnmanaged || unauthorized;
+    if (!unmanaged) continue;
+    const status = statusText || (fieldUnauthorized ? "unauthorized" : "unmanaged");
     findings.push(
       buildFinding({
         ctx,

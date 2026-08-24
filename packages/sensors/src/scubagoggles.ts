@@ -38,5 +38,5 @@ export const scubaGogglesSensor: ReportSensor = {
   parse: parseScubaGoggles,
   summaryMessage: (s) =>
     `ScubaGoggles: ${s.failures} failed, ${s.warnings} warnings, ${s.passes} passed across ${s.policies} policies`,
-  cisControls: ["3", "4", "5", "6"],
+  cisControls: ["3", "4", "6", "8"],
 };
