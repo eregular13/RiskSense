@@ -21,6 +21,8 @@ const NAV = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // Standalone routes render without the app chrome (e.g. the login gate).
+  if (pathname === "/login") return <>{children}</>;
   const engagementMatch = pathname.match(/^\/engagements\/([^/]+)/);
   const engagementId = engagementMatch?.[1];
   const inEngagement = Boolean(engagementId) && engagementId !== "new";
