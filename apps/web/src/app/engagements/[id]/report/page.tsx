@@ -11,7 +11,18 @@ type Report = {
   posture: { score: number; grade: string; summary: string };
   findings: { total: number; bySeverity: Record<string, number>; bySource: Record<string, number> };
   controls: { total: number; gaps: number; partial: number; evidenceOnly: number };
-  coverage: { evidencedControls: number; selfAssertedControls: number; blindSpots: number; totalControls: number };
+  coverage: {
+    evidencedControls: number;
+    selfAssertedControls: number;
+    blindSpots: number;
+    totalControls: number;
+    controls: Array<{
+      control: string;
+      title: string;
+      tier: "evidenced" | "self_asserted" | "none";
+      sensors: Array<{ id: string; label: string; selfAsserted: boolean }>;
+    }>;
+  };
   risks: Array<{ id: string; title: string; likelihood: string; impact: string; inherentScore: number }>;
   poamItems: Array<Record<string, unknown>>;
   roadmap: Array<Record<string, unknown>>;
@@ -59,17 +70,62 @@ export default function ReportPage() {
   if (!data) return <p className="text-sm text-zinc-400">Generating report…</p>;
 
   const totalFindings = data.findings.total;
+  const slug = data.engagement.clientName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+  function download(filename: string, content: string, mime: string) {
+    const blob = new Blob([content], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function downloadJson() {
+    download(`assessment-${slug}-${data!.engagement.id}.json`, JSON.stringify(data, null, 2), "application/json");
+  }
+
+  function downloadPoamCsv() {
+    const cols = [
+      "poamId",
+      "weakness",
+      "controlMapping",
+      "severity",
+      "status",
+      "identifiedAt",
+      "scheduledCompletionDate",
+      "recommendedRemediation",
+    ];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = (data!.poamItems as Array<Record<string, unknown>>).map((p) => cols.map((c) => esc(p[c])).join(","));
+    download(`poam-${slug}-${data!.engagement.id}.csv`, [cols.join(","), ...rows].join("\n"), "text/csv");
+  }
 
   return (
     <div className="mx-auto w-full max-w-4xl">
       <div className="mb-4 flex items-center justify-between print:hidden">
         <h1 className="text-2xl font-semibold text-zinc-100">Assessment report</h1>
-        <button
-          onClick={() => window.print()}
-          className="rounded-md bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-500"
-        >
-          Print / Save PDF
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={downloadPoamCsv}
+            className="rounded-md border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
+          >
+            POA&amp;M CSV
+          </button>
+          <button
+            onClick={downloadJson}
+            className="rounded-md border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
+          >
+            Download JSON
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="rounded-md bg-teal-600 px-3 py-2 text-sm font-medium text-white hover:bg-teal-500"
+          >
+            Print / Save PDF
+          </button>
+        </div>
       </div>
 
       {/* Printable document */}
@@ -145,12 +201,27 @@ export default function ReportPage() {
           </div>
         </section>
 
+        {/* Findings by source */}
+        <section className="mt-6">
+          <h3 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">Findings by source</h3>
+          <div className="mt-2 flex flex-wrap gap-2 text-sm">
+            {Object.entries(data.findings.bySource)
+              .sort((a, b) => b[1] - a[1])
+              .map(([source, count]) => (
+                <span key={source} className="rounded border border-zinc-200 px-2 py-1">
+                  <span className="font-mono text-xs text-zinc-500">{source}</span>{" "}
+                  <strong className="tabular-nums">{count}</strong>
+                </span>
+              ))}
+          </div>
+        </section>
+
         {/* CIS coverage */}
         <section className="mt-6">
           <h3 className="text-sm font-semibold uppercase tracking-wide text-zinc-500">
             CIS Controls v8.1 coverage (this engagement)
           </h3>
-          <div className="mt-2 flex gap-4 text-sm">
+          <div className="mt-2 flex flex-wrap gap-4 text-sm">
             <span className="rounded bg-teal-50 px-2 py-1 text-teal-800">
               Evidenced: <strong>{data.coverage.evidencedControls}</strong>
             </span>
@@ -161,6 +232,31 @@ export default function ReportPage() {
               Not assessed: <strong>{data.coverage.blindSpots}</strong>
             </span>
             <span className="text-zinc-500">of {data.coverage.totalControls} controls</span>
+          </div>
+
+          {/* Per-CIS-control status */}
+          <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
+            {data.coverage.controls.map((c) => {
+              const label =
+                c.tier === "evidenced" ? "Evidenced" : c.tier === "self_asserted" ? "Self-asserted" : "Not assessed";
+              const color =
+                c.tier === "evidenced"
+                  ? "bg-teal-500"
+                  : c.tier === "self_asserted"
+                    ? "bg-amber-500"
+                    : "bg-zinc-300";
+              const sensors = c.sensors.map((s) => s.label).join(", ");
+              return (
+                <div key={c.control} className="flex items-center gap-2 border-b border-zinc-100 py-1 text-sm">
+                  <span className={`inline-block h-2 w-2 shrink-0 rounded-full ${color}`} />
+                  <span className="w-6 shrink-0 font-mono text-xs text-zinc-400">{c.control}</span>
+                  <span className="flex-1 truncate text-zinc-700" title={c.title}>
+                    {c.title}
+                  </span>
+                  <span className="shrink-0 text-xs text-zinc-500">{sensors ? `${label} · ${sensors}` : label}</span>
+                </div>
+              );
+            })}
           </div>
         </section>
 
