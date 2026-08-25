@@ -64,7 +64,8 @@ Cursor / Claude Desktop config:
       "args": ["tsx", "apps/mcp/src/index.ts"],
       "cwd": "/path/to/senseready",
       "env": {
-        "SENSEREADY_DATA_DIR": "/path/to/senseready/data"
+        "SENSEREADY_DATA_DIR": "/path/to/senseready/data",
+        "SENSEREADY_MCP_TOKEN": "your-mcp-access-token"
       }
     }
   }
@@ -79,10 +80,11 @@ Set `SENSEREADY_API_KEY` to lock the console and API. When set, browser users lo
 in at `/login` (exchanging the key for an httpOnly session cookie) and API clients
 send `Authorization: Bearer <key>` or `x-api-key: <key>`; unauthenticated `/api/*`
 requests return `401`. `/api/health` stays public. When unset, auth is disabled for
-local development — **set it in any shared deployment.** The MCP server is read-only
-by default; set `SENSEREADY_MCP_ALLOW_WRITES=1` (or `SENSEREADY_API_KEY`) to enable
-its write/export tools. See [SECURITY.md](SECURITY.md) and
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+local development — **set it in any shared deployment.** The stdio MCP server gates
+**all** tools behind a token: it refuses every tool unless launched with
+`SENSEREADY_MCP_TOKEN` (or `SENSEREADY_API_KEY`); use
+`SENSEREADY_MCP_ALLOW_UNAUTHENTICATED=1` for local dev only. See
+[SECURITY.md](SECURITY.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Point at real systems
 

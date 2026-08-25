@@ -17,7 +17,7 @@ covers a hosted/shared deployment of the web console.
 | `RISKREADY_BASE_URL`, `RISKREADY_API_KEY`, `RISKREADY_ORGANISATION_ID` | optional | Live Risk Ready export (dry-run works without them). |
 | `SO_API_ENDPOINT`, `SO_CLIENT_ID`, `SO_CLIENT_SECRET` | optional | Security Onion Connect API (read-only). |
 | `NUCLEI_BIN_PATH` | optional | Path to the `nuclei` binary if not on `PATH`. |
-| `SENSEREADY_MCP_ALLOW_WRITES` | optional | Enables MCP write/egress tools (also enabled by `SENSEREADY_API_KEY`). |
+| `SENSEREADY_MCP_TOKEN` | yes (MCP) | Gates the stdio MCP server. All tools refuse unless this (or `SENSEREADY_API_KEY`) is set. `SENSEREADY_MCP_ALLOW_UNAUTHENTICATED=1` opts out for local dev only. |
 
 ## Docker
 
@@ -34,7 +34,7 @@ The image sets `SENSEREADY_DATA_DIR=/data` and exposes port `43123`. A
 
 ## Health / readiness
 
-`GET /api/health` returns `{ status: "ok", authEnforced, time }` and is
+`GET /api/health` returns `{ status: "ok", service, time }` and is
 unauthenticated by design so orchestrators can probe it.
 
 ## Verifying the auth gate

@@ -170,7 +170,7 @@ export default function ReportPage() {
         <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
             { label: "Findings", value: totalFindings },
-            { label: "Control gaps", value: data.controls.gaps },
+            { label: "Control-area gaps", value: data.controls.gaps },
             { label: "Risks", value: data.risks.length },
             { label: "POA&M items", value: data.poamItems.length },
           ].map((m) => (
@@ -180,6 +180,10 @@ export default function ReportPage() {
             </div>
           ))}
         </section>
+        <p className="mt-2 text-[11px] text-zinc-400">
+          Control-area gaps count finding-derived control areas (ISO/CIS/NIST mappings), which are distinct from the 18
+          CIS Controls v8.1 tracked under Coverage below.
+        </p>
 
         {/* Findings by severity */}
         <section className="mt-6">

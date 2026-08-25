@@ -24,3 +24,7 @@ jobs:
         run: npm run lint
       - name: Unit tests
         run: npm test
+      - name: Production build (web)
+        run: npm run build -w @senseready/web
+        env:
+          NODE_OPTIONS: --experimental-sqlite

@@ -26,28 +26,23 @@ process.env.SENSEREADY_DATA_DIR ??= path.resolve(
   "../../../data",
 );
 
+import { mcpAccessDecision, MCP_ACCESS_DENIED } from "./auth";
+
 function text(data: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
 }
 
-// Access control for the agent-facing surface: mutating and network-egress
-// tools are disabled unless the operator explicitly enables writes. This keeps
-// the MCP server default-safe (read-only) until deliberately configured.
-const WRITES_ENABLED =
-  process.env.SENSEREADY_MCP_ALLOW_WRITES === "1" || Boolean(process.env.SENSEREADY_API_KEY);
+// Access control for the agent-facing surface. Every tool — read and write — is
+// gated behind a configured access token so client data is not exposed to an
+// unauthenticated caller. See ./auth for the decision.
+const ACCESS = mcpAccessDecision(process.env);
 
 function guarded<Args extends unknown[]>(
   fn: (...args: Args) => Promise<ReturnType<typeof text>>,
 ): (...args: Args) => Promise<ReturnType<typeof text> & { isError?: boolean }> {
   return async (...args: Args) => {
-    if (!WRITES_ENABLED) {
-      return {
-        ...text({
-          error: "MCP write access is disabled.",
-          hint: "Set SENSEREADY_MCP_ALLOW_WRITES=1 (or SENSEREADY_API_KEY) to enable engagement, ingest, plan, and export tools.",
-        }),
-        isError: true,
-      };
+    if (!ACCESS.authorized) {
+      return { ...text(MCP_ACCESS_DENIED), isError: true };
     }
     return fn(...args);
   };
@@ -94,9 +89,7 @@ server.tool(
   ),
 );
 
-server.tool("list_engagements", "List SenseReady engagements.", async () =>
-  text(listEngagements()),
-);
+server.tool("list_engagements", "List SenseReady engagements.", guarded(async () => text(listEngagements())));
 
 server.tool(
   "set_scope",
@@ -127,7 +120,7 @@ server.tool(
 server.tool(
   "sensor_health",
   "Show status for all sensors (Nuclei, Security Onion, OpenAnt, external ingest, and every registered report sensor).",
-  async () => text(sensorHealth()),
+  guarded(async () => text(sensorHealth())),
 );
 
 server.tool(
@@ -195,7 +188,7 @@ server.tool(
   "list_findings",
   "List normalized findings for an engagement.",
   { engagementId: z.string() },
-  async (args) => text(listFindings(args.engagementId)),
+  guarded(async (args) => text(listFindings(args.engagementId))),
 );
 
 server.tool(

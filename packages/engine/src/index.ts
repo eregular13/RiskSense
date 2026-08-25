@@ -394,7 +394,10 @@ const SEVERITY_WEIGHT: Record<string, number> = { critical: 5, high: 4, medium: 
 export function assessmentReport(engagementId: string) {
   const engagement = requireEngagement(engagementId);
   const findings = applyMappings(listFindings(engagementId));
-  const plan = latestPlan(engagementId) ?? buildGrcPlan(engagementId, findings);
+  // Build the plan from the CURRENT findings so every section of the report
+  // (posture, controls, risks, POA&M, findings breakdown) shares one snapshot
+  // with the coverage view. A stale saved plan would make these disagree.
+  const plan = buildGrcPlan(engagementId, findings);
   const posture = computePosture(plan);
   const coverage = cisCoverageForFindings(findings);
   const bundle = buildExportBundle(engagement, plan, { dryRun: true });
@@ -439,10 +442,13 @@ export function assessmentReport(engagementId: string) {
 
 export function engagementOverview(id: string) {
   const engagement = requireEngagement(id);
-  const plan = latestPlan(id);
+  const findings = listFindings(id);
+  // Posture and the control-gap count reflect the current findings (not a stale
+  // saved plan), so the dashboard stays consistent with the report.
+  const plan = findings.length ? buildGrcPlan(id, applyMappings(findings)) : null;
   return {
     engagement,
-    findings: listFindings(id),
+    findings,
     runs: listSensorRuns(id),
     plan,
     posture: plan ? computePosture(plan) : null,

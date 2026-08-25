@@ -22,20 +22,24 @@ to be safe by default and lockable for shared/hosted use.
 The web console and API are gated by an access key.
 
 - Set `SENSEREADY_API_KEY` to enforce authentication. When set:
-  - Browser users are redirected to `/login` and exchange the key for an
-    httpOnly `sr_session` cookie.
+  - Browser users are redirected to `/login` and exchange the key for an httpOnly
+    `sr_session` cookie. The cookie stores the **SHA-256 of the key, not the raw
+    secret**; header clients send the raw key, which is hashed before a
+    fixed-length constant-time comparison.
   - API/automation clients send `Authorization: Bearer <key>` or `x-api-key: <key>`.
   - Unauthenticated `/api/*` requests return `401`. `/api/health` and `/login`
-    stay public.
+    stay public. The login endpoint is rate-limited per source.
 - When `SENSEREADY_API_KEY` is unset, auth is disabled for local development. **Set
   it in any shared or hosted deployment.**
 
 ### MCP access control
 
-The MCP server is stdio-based and runs in the operator's trusted local context. It
-is **read-only by default**: engagement/ingest/plan/export (write and network-egress)
-tools are disabled unless the operator sets `SENSEREADY_MCP_ALLOW_WRITES=1` (or
-`SENSEREADY_API_KEY`). Read tools (list, health, findings) remain available.
+The MCP server is stdio-based: the process boundary is the auth boundary, since a
+caller can only reach the server the operator launched. Every tool — read **and**
+write — is gated behind a configured token: the server refuses all tools unless it
+is launched with `SENSEREADY_MCP_TOKEN` (or `SENSEREADY_API_KEY`) in its
+environment, so client findings are never exposed to an unconfigured caller. For
+local development only, `SENSEREADY_MCP_ALLOW_UNAUTHENTICATED=1` opts out.
 
 ## Network egress
 

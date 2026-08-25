@@ -13,7 +13,7 @@ COPY packages/sensors/package.json packages/sensors/package.json
 COPY packages/store/package.json packages/store/package.json
 COPY packages/riskready/package.json packages/riskready/package.json
 COPY packages/engine/package.json packages/engine/package.json
-RUN npm install
+RUN npm ci
 
 # Build the web app.
 COPY . .

@@ -62,27 +62,45 @@ export type Posture = {
   summary: string;
 };
 
+// Per-control "health" in [0,1]. Evidence-only (a covered control with no open
+// gap) scores full marks; partials are half; open gaps are scored by severity.
+// The overall posture is the MEAN health across mapped control areas, so it is
+// normalized by breadth (a few gaps among many controls score higher than many
+// gaps) and rewards evidenced controls instead of only penalizing gaps.
+const GAP_HEALTH: Record<Severity, number> = {
+  critical: 0,
+  high: 0.2,
+  medium: 0.4,
+  low: 0.6,
+  info: 0.8,
+};
+
+function controlHealth(control: PlanControl): number {
+  if (control.status === "evidence-only") return 1;
+  if (control.status === "partial") return 0.5;
+  return GAP_HEALTH[control.highestSeverity] ?? 0.2;
+}
+
 /**
  * Overall security posture (0-100) + letter grade derived from the GRC plan.
- * Each open control gap deducts a severity-weighted penalty; partial controls
- * deduct less. Transparent and monotonic: more/worse gaps -> lower score.
+ * Score is the mean per-control health across mapped control areas, so it is
+ * discriminating across the range (not pinned to 0) and gives credit for
+ * evidenced controls. More/worse gaps lower the score monotonically.
  */
 export function computePosture(plan: GrcPlan): Posture {
-  let penalty = 0;
-  for (const control of plan.controls) {
-    if (control.status === "gap") {
-      penalty += control.highestSeverity === "critical" ? 12 : 8;
-    } else if (control.status === "partial") {
-      penalty += 3;
-    }
+  const controls = plan.controls;
+  if (controls.length === 0) {
+    return {
+      score: 100,
+      grade: "A+",
+      summary: "No control areas assessed yet — collect findings to generate a posture score.",
+    };
   }
-  const score = Math.max(0, Math.min(100, Math.round(100 - penalty)));
+  const health = controls.reduce((sum, control) => sum + controlHealth(control), 0);
+  const score = Math.max(0, Math.min(100, Math.round((health / controls.length) * 100)));
   const grade: Posture["grade"] =
     score >= 95 ? "A+" : score >= 90 ? "A" : score >= 80 ? "B" : score >= 70 ? "C" : score >= 60 ? "D" : "F";
-  const summary =
-    plan.summary.controlCount === 0
-      ? "No controls assessed yet — collect findings to generate a posture score."
-      : `${plan.summary.gapCount} control gap(s) across ${plan.summary.controlCount} assessed control(s); ${plan.summary.riskCount} risk(s) identified.`;
+  const summary = `${plan.summary.gapCount} of ${controls.length} mapped control area(s) are open gaps; ${plan.summary.riskCount} risk(s) identified.`;
   return { score, grade, summary };
 }
 
