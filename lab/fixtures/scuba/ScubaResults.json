@@ -1,0 +1,173 @@
+{
+  "MetaData": {
+    "TenantId": "clearstream.onmicrosoft.com",
+    "DisplayName": "ClearStream Payments (M365)",
+    "Tool": "ScubaGear",
+    "ToolVersion": "1.4.0",
+    "TimestampZulu": "2026-08-20T10:15:00Z",
+    "BaselineVersion": "4.0"
+  },
+  "Summary": {
+    "AAD": { "Pass": 2, "Warnings": 0, "Failures": 3, "Manual": 0, "Omit": 0 },
+    "EXO": { "Pass": 1, "Warnings": 1, "Failures": 1, "Manual": 0, "Omit": 0 },
+    "Defender": { "Pass": 2, "Warnings": 0, "Failures": 2, "Manual": 0, "Omit": 0 }
+  },
+  "Results": {
+    "AAD": [
+      {
+        "GroupName": "Legacy Authentication",
+        "GroupNumber": "1",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.1.1v1",
+            "Requirement": "Legacy authentication SHALL be blocked.",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "No conditional access policy blocks legacy authentication. 3 accounts used IMAP/POP within the last 30 days."
+          }
+        ]
+      },
+      {
+        "GroupName": "Strong Authentication & MFA",
+        "GroupNumber": "3",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.3.1v1",
+            "Requirement": "Phishing-resistant MFA SHALL be enforced for all users.",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "MFA is enforced, but 42 users are permitted app-based OTP rather than a phishing-resistant method.<span class='component-heading'>User comment</span>\"FIDO2 rollout in progress.\""
+          },
+          {
+            "Control ID": "MS.AAD.3.3v1",
+            "Requirement": "Managed devices SHOULD be required for authentication.",
+            "Result": "Fail",
+            "Criticality": "Should",
+            "Details": "A device-compliance conditional access policy exists but is scoped to report-only."
+          }
+        ]
+      },
+      {
+        "GroupName": "Risk Based Policies",
+        "GroupNumber": "2",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.2.1v1",
+            "Requirement": "Users detected as high risk SHALL be blocked.",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met."
+          }
+        ]
+      },
+      {
+        "GroupName": "Highly Privileged User Access",
+        "GroupNumber": "7",
+        "Controls": [
+          {
+            "Control ID": "MS.AAD.7.1v1",
+            "Requirement": "A minimum of two users and a maximum of eight users SHALL be provisioned with the Global Administrator role.",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met. 3 Global Administrators found."
+          }
+        ]
+      }
+    ],
+    "EXO": [
+      {
+        "GroupName": "DMARC",
+        "GroupNumber": "4",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.4.2v1",
+            "Requirement": "The DMARC message rejection option SHALL be p=reject.",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "2 agency domain(s) found in violation: clearstream.com, pay.clearstream.com publish p=none.<span class='component-heading'>Anticipated remediation date</span>\"2026-11-01\""
+          }
+        ]
+      },
+      {
+        "GroupName": "Mailbox Auditing",
+        "GroupNumber": "13",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.13.1v1",
+            "Requirement": "Mailbox auditing SHALL be enabled.",
+            "Result": "Warning",
+            "Criticality": "Shall",
+            "Details": "Auditing is enabled tenant-wide, but 4 mailboxes have a per-mailbox override disabling it."
+          }
+        ]
+      },
+      {
+        "GroupName": "DKIM",
+        "GroupNumber": "3",
+        "Controls": [
+          {
+            "Control ID": "MS.EXO.3.1v1",
+            "Requirement": "DKIM SHALL be enabled for all domains.",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met."
+          }
+        ]
+      }
+    ],
+    "Defender": [
+      {
+        "GroupName": "Preset Security Policies",
+        "GroupNumber": "1",
+        "Controls": [
+          {
+            "Control ID": "MS.DEFENDER.1.1v1",
+            "Requirement": "The standard and strict preset security policies SHALL be enabled.",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "Neither the standard nor strict preset security policy is enabled."
+          }
+        ]
+      },
+      {
+        "GroupName": "Data Loss Prevention",
+        "GroupNumber": "4",
+        "Controls": [
+          {
+            "Control ID": "MS.DEFENDER.4.1v1",
+            "Requirement": "A custom policy SHOULD be configured to protect PII and sensitive information.",
+            "Result": "Fail",
+            "Criticality": "Should",
+            "Details": "No DLP policy targets credit-card or payment-card information types."
+          }
+        ]
+      },
+      {
+        "GroupName": "Safe Attachments",
+        "GroupNumber": "2",
+        "Controls": [
+          {
+            "Control ID": "MS.DEFENDER.2.1v1",
+            "Requirement": "Safe Attachments SHALL be enabled.",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met."
+          }
+        ]
+      },
+      {
+        "GroupName": "Safe Links",
+        "GroupNumber": "3",
+        "Controls": [
+          {
+            "Control ID": "MS.DEFENDER.3.1v1",
+            "Requirement": "Safe Links SHALL be enabled.",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met."
+          }
+        ]
+      }
+    ]
+  }
+}

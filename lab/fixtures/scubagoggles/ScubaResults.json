@@ -1,0 +1,65 @@
+{
+  "MetaData": {
+    "TenantId": "clearstream.example.com",
+    "DisplayName": "ClearStream (Google Workspace)",
+    "Tool": "ScubaGoggles",
+    "ToolVersion": "0.3.0",
+    "TimestampZulu": "2026-08-24T02:00:00Z"
+  },
+  "Summary": {
+    "COMMONCONTROLS": { "Pass": 1, "Warnings": 0, "Failures": 1 },
+    "GMAIL": { "Pass": 0, "Warnings": 0, "Failures": 1 },
+    "DRIVEDOCS": { "Pass": 0, "Warnings": 0, "Failures": 1 }
+  },
+  "Results": {
+    "COMMONCONTROLS": [
+      {
+        "GroupName": "Authentication",
+        "Controls": [
+          {
+            "Control ID": "GWS.COMMONCONTROLS.1.1v0.1",
+            "Requirement": "2-Step Verification SHALL be enforced for all users.",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "2SV is available but not enforced; 30 users have not enrolled."
+          },
+          {
+            "Control ID": "GWS.COMMONCONTROLS.2.1v0.1",
+            "Requirement": "Session length SHALL be 12 hours or less.",
+            "Result": "Pass",
+            "Criticality": "Shall",
+            "Details": "Requirement met."
+          }
+        ]
+      }
+    ],
+    "GMAIL": [
+      {
+        "GroupName": "Mail authentication",
+        "Controls": [
+          {
+            "Control ID": "GWS.GMAIL.1.1v0.1",
+            "Requirement": "An SPF policy SHALL be published for each domain.",
+            "Result": "Fail",
+            "Criticality": "Shall",
+            "Details": "No SPF record found for clearstream.example.com."
+          }
+        ]
+      }
+    ],
+    "DRIVEDOCS": [
+      {
+        "GroupName": "External sharing",
+        "Controls": [
+          {
+            "Control ID": "GWS.DRIVEDOCS.1.1v0.1",
+            "Requirement": "Sharing outside the organization SHOULD be restricted.",
+            "Result": "Fail",
+            "Criticality": "Should",
+            "Details": "Files can be shared publicly with anyone who has the link."
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -4,7 +4,7 @@ export type MappingRule = {
   id: string;
   cwe?: string[];
   tags?: string[];
-  sources?: Array<"nuclei" | "security_onion" | "openant" | "external">;
+  sources?: string[];
   control: MappedControl;
 };
 

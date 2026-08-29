@@ -1,0 +1,51 @@
+{
+  "matches": [
+    {
+      "ip_str": "203.0.113.20",
+      "port": 3389,
+      "transport": "tcp",
+      "product": "Microsoft Remote Desktop",
+      "hostnames": ["rdp.clearstream.com"],
+      "org": "ClearStream Payments",
+      "location": { "country_name": "United States" },
+      "tags": ["rdp"]
+    },
+    {
+      "ip_str": "203.0.113.21",
+      "port": 9200,
+      "transport": "tcp",
+      "product": "Elasticsearch",
+      "version": "6.8.0",
+      "hostnames": ["es.clearstream.com"],
+      "org": "ClearStream Payments",
+      "tags": ["elastic", "database"]
+    },
+    {
+      "ip_str": "203.0.113.22",
+      "port": 443,
+      "transport": "tcp",
+      "product": "nginx",
+      "version": "1.18.0",
+      "hostnames": ["www.clearstream.com"],
+      "org": "ClearStream Payments",
+      "vulns": { "CVE-2021-23017": { "verified": true } }
+    },
+    {
+      "ip_str": "203.0.113.23",
+      "port": 445,
+      "transport": "tcp",
+      "product": "SMB",
+      "hostnames": ["fs.clearstream.com"],
+      "org": "ClearStream Payments",
+      "tags": ["smb"]
+    },
+    {
+      "ip_str": "203.0.113.24",
+      "port": 80,
+      "transport": "tcp",
+      "product": "nginx",
+      "hostnames": ["blog.clearstream.com"],
+      "org": "ClearStream Payments"
+    }
+  ]
+}

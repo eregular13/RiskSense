@@ -1,0 +1,6 @@
+Plugin ID,CVE,CVSS,Risk,Host,Protocol,Port,Name,Synopsis,Solution
+12345,CVE-2021-44228,10.0,Critical,10.0.0.5,tcp,8080,Apache Log4j Remote Code Execution (Log4Shell),"A remote code execution vulnerability exists in the Log4j library.","Upgrade Log4j to 2.17.1 or later."
+22334,CVE-2014-0160,7.5,High,10.0.0.6,tcp,443,OpenSSL Heartbleed Memory Disclosure,"The remote service is affected by an information disclosure vulnerability.","Patch OpenSSL to a fixed version."
+33445,CVE-2017-0143,8.1,High,10.0.0.7,tcp,445,SMBv1 Remote Code Execution (EternalBlue),"The remote host is affected by MS17-010.","Disable SMBv1 and apply MS17-010."
+44556,,5.3,Medium,10.0.0.8,tcp,80,HTTP TRACE / TRACK Methods Allowed,"Cross-site tracing is possible.","Disable the TRACE and TRACK methods on the web server."
+99999,,0.0,None,10.0.0.5,tcp,0,Nessus SYN scanner,"This plugin is informational only.",""

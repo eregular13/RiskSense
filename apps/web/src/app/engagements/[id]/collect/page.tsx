@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label, Textarea } from "@/components/ui/input";
@@ -15,6 +15,22 @@ export default function CollectPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [nucleiTarget, setNucleiTarget] = useState("http://localhost:30080");
   const [externalJson, setExternalJson] = useState("");
+  const [reportSensors, setReportSensors] = useState<
+    Array<{ id: string; label: string; detail: string }>
+  >([]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/sensors/report")
+      .then((response) => response.json())
+      .then((body) => {
+        if (!cancelled) setReportSensors(body.sensors ?? []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function post(path: string, body: unknown, label: string) {
     setBusy(label);
@@ -166,6 +182,41 @@ export default function CollectPage() {
           </Button>
         </CardContent>
       </Card>
+
+      <div>
+        <h2 className="mb-1 text-lg font-semibold">Report sensors</h2>
+        <p className="mb-3 text-sm text-zinc-400">
+          Ingest an exported report from any assessment tool. Findings are normalized and mapped to
+          CIS / NIST / ISO controls. SenseReady never queries the live system.
+        </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          {reportSensors.map((sensor) => {
+            const label = `${sensor.label} ingest`;
+            return (
+              <Card key={sensor.id}>
+                <CardHeader>
+                  <CardTitle>{sensor.label}</CardTitle>
+                  <CardDescription>{sensor.detail}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <Button
+                    disabled={Boolean(busy)}
+                    onClick={() =>
+                      void post(
+                        `/api/engagements/${params.id}/sensors/report/${sensor.id}`,
+                        { fixture: true },
+                        label,
+                      )
+                    }
+                  >
+                    {busy === label ? "Ingesting…" : "Ingest lab report"}
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </div>
 
       <Card>
         <CardHeader>

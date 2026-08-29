@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Engagement, Finding, GrcPlan, SensorHealth, SensorRun, ExportBundle } from "@senseready/schema";
 
+export type Posture = { score: number; grade: string; summary: string };
+
 export type Overview = {
   engagement: Engagement;
   findings: Finding[];
   runs: SensorRun[];
   plan: GrcPlan | null;
+  posture: Posture | null;
   exports: Array<{ id: string; dryRun: boolean; status: string; createdAt: string; bundle: ExportBundle }>;
   sensors: SensorHealth[];
 };

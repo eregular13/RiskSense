@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { sensorHealth } from "@senseready/engine";
 
+/** Liveness/readiness probe. Unauthenticated by design (see proxy.ts). */
 export async function GET() {
   return NextResponse.json({
-    name: "SenseReady",
-    ok: true,
-    sensors: sensorHealth(),
+    status: "ok",
+    service: "senseready-web",
+    time: new Date().toISOString(),
   });
 }

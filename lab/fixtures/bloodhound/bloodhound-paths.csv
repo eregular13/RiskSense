@@ -1,0 +1,6 @@
+Source,Edge,Target,PathLength
+MARKETING@CORP.LOCAL (Group),MemberOf,Account Operators (Group),2
+SVC-WEB@CORP.LOCAL (User),GenericAll,DC01.CORP.LOCAL (Computer),1
+HELPDESK@CORP.LOCAL (Group),ForceChangePassword,TIER0-ADMIN@CORP.LOCAL (User),1
+WKSTN-ADMINS@CORP.LOCAL (Group),DCSync,CORP.LOCAL (Domain),3
+BOB@CORP.LOCAL (User),AddMember,Domain Admins (Group),1

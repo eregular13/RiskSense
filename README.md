@@ -16,7 +16,8 @@ It is not a pentest platform. HexStrike and other exploit runners are not wired 
    - **OpenAnt** report JSON/markdown from an allowlisted path
    - **External scanner JSON** (Nuclei JSONL or `{ tool, findings }`)
 4. Generate a GRC plan (risks on Risk Ready’s 5×5 matrix, nonconformities, evidence, treatments).
-5. Dry-run export to Risk Ready. Live POST never calls approve endpoints.
+5. Review the **assessment report** — a printable client deliverable with an overall posture score/grade, findings by severity, CIS v8.1 coverage, risk register, and a POA&M remediation roadmap (`/engagements/<id>/report`).
+6. Dry-run export to Risk Ready. Live POST never calls approve endpoints.
 
 ## Run locally
 
@@ -63,7 +64,8 @@ Cursor / Claude Desktop config:
       "args": ["tsx", "apps/mcp/src/index.ts"],
       "cwd": "/path/to/senseready",
       "env": {
-        "SENSEREADY_DATA_DIR": "/path/to/senseready/data"
+        "SENSEREADY_DATA_DIR": "/path/to/senseready/data",
+        "SENSEREADY_MCP_TOKEN": "your-mcp-access-token"
       }
     }
   }
@@ -71,6 +73,18 @@ Cursor / Claude Desktop config:
 ```
 
 Tools include `create_engagement`, `set_scope`, `run_nuclei`, `ingest_openant`, `ingest_scanner_json`, `query_security_onion`, `generate_grc_plan`, and `export_riskready` (dry-run by default).
+
+## Access control
+
+Set `SENSEREADY_API_KEY` to lock the console and API. When set, browser users log
+in at `/login` (exchanging the key for an httpOnly session cookie) and API clients
+send `Authorization: Bearer <key>` or `x-api-key: <key>`; unauthenticated `/api/*`
+requests return `401`. `/api/health` stays public. When unset, auth is disabled for
+local development — **set it in any shared deployment.** The stdio MCP server gates
+**all** tools behind a token: it refuses every tool unless launched with
+`SENSEREADY_MCP_TOKEN` (or `SENSEREADY_API_KEY`); use
+`SENSEREADY_MCP_ALLOW_UNAUTHENTICATED=1` for local dev only. See
+[SECURITY.md](SECURITY.md) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Point at real systems
 

@@ -1,0 +1,5 @@
+Vendor,Grade,Score,Criticality,Issues
+CloudPay Processing,D,58,critical,"Exposed admin services and an expired TLS certificate."
+MailChimp Analytics,F,41,high,"Multiple public breaches reported in the last 12 months."
+Acme SaaS,B,86,medium,
+Widgets Inc,C,74,low,"Patching cadence is slower than policy requires."

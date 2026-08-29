@@ -1,3 +1,4 @@
+import fs from "node:fs";
 import path from "node:path";
 import {
   AuthorizationError,
@@ -81,13 +82,25 @@ export function assertTargetInScope(target: string, scope: Scope): string {
   return host;
 }
 
+// Resolve symlinks when the path exists so a symlink inside an allowlisted
+// directory cannot point outside the engagement scope. Falls back to a lexical
+// resolve for paths that do not exist yet.
+function canonicalize(inputPath: string): string {
+  const resolved = path.resolve(inputPath);
+  try {
+    return fs.realpathSync(resolved);
+  } catch {
+    return resolved;
+  }
+}
+
 export function assertRepoInScope(inputPath: string, scope: Scope): string {
   if (!scope.repoPaths.length) {
     throw new ScopeError("No repository paths are allowlisted for this engagement.");
   }
-  const resolved = path.resolve(inputPath);
+  const resolved = canonicalize(inputPath);
   const allowed = scope.repoPaths.some((entry) => {
-    const base = path.resolve(entry);
+    const base = canonicalize(entry);
     return resolved === base || resolved.startsWith(base + path.sep);
   });
   if (!allowed) {

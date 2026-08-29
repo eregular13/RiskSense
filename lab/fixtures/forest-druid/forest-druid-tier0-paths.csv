@@ -1,0 +1,10 @@
+Principal,Object Type,Relationship,Target,Target Tier,Hops,Classification,Forest,Notes
+TIER1-SVC-BACKUP,User,GenericAll,Domain Admins,Tier 0,1,Close,clearstream.lab,"Tier 1 service account has full control over the Domain Admins group."
+HELPDESK,Group,ForceChangePassword,Tier0-Admin-jsmith,Tier 0,1,Close,clearstream.lab,"Help desk can reset a Tier 0 administrator's password."
+APP-DEPLOY-SVC,User,WriteDACL,AdminSDHolder,Tier 0,1,Close,clearstream.lab,"Can rewrite the AdminSDHolder ACL to gain persistent control over all protected groups."
+WORKSTATION-ADMINS,Group,MemberOf,Server Operators,Tier 0,2,Monitor,clearstream.lab,"Nested membership grants Server Operators rights; confirm whether it is required."
+LEGACY-LOB-APP-SVC,User,GenericWrite,Default Domain Controllers Policy,Tier 0,1,Monitor,clearstream.lab,"Legacy application can edit a Tier 0 GPO; monitor pending migration."
+BACKUP-OPERATORS,Group,Owns,krbtgt,Tier 0,1,Close,clearstream.lab,"Owns the krbtgt account, enabling Golden Ticket persistence."
+SCCM-SVC,Computer,ReadLAPSPassword,DC01,Tier 0,1,Close,clearstream.lab,"Can read the local administrator password of a domain controller."
+Enterprise Admins,Group,MemberOf,Domain Admins,Tier 0,1,Tier0,clearstream.lab,"Legitimate Tier 0 membership."
+Domain Admins,Group,GenericAll,AdminSDHolder,Tier 0,1,Tier0,clearstream.lab,"Expected Tier 0 control relationship."

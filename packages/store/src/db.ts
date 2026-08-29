@@ -190,7 +190,19 @@ export function insertFindings(findings: Finding[]): void {
     `INSERT INTO findings (
       id, engagement_id, source, severity, title, description, asset, cwe_json, cve_json,
       tags_json, evidence_ref, observed_at, raw_json, mapped_controls_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      severity = excluded.severity,
+      title = excluded.title,
+      description = excluded.description,
+      asset = excluded.asset,
+      cwe_json = excluded.cwe_json,
+      cve_json = excluded.cve_json,
+      tags_json = excluded.tags_json,
+      evidence_ref = excluded.evidence_ref,
+      observed_at = excluded.observed_at,
+      raw_json = excluded.raw_json,
+      mapped_controls_json = excluded.mapped_controls_json`,
   );
   const database = getDb();
   database.exec("BEGIN");
