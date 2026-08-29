@@ -1,0 +1,6 @@
+System,Status,Last Backup,Encrypted,Tested
+db-payments-prod,success,2026-08-23,true,true
+fileserver-01,failed,2026-08-10,true,false
+vm-app-03,success,2026-08-23,false,true
+legacy-erp,missing,,false,false
+ad-dc-01,success,2026-08-23,true,false

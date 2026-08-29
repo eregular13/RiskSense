@@ -2,15 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, ClipboardList, FileSearch, Radar, Shield, Upload } from "lucide-react";
+import {
+  Activity,
+  ClipboardList,
+  FileSearch,
+  FileText,
+  Radar,
+  Shield,
+  ShieldCheck,
+  Upload,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const NAV = [
   { href: "/", label: "Engagements", icon: ClipboardList },
+  { href: "/coverage", label: "CIS coverage", icon: ShieldCheck },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  // Standalone routes render without the app chrome (e.g. the login gate).
+  if (pathname === "/login") return <>{children}</>;
   const engagementMatch = pathname.match(/^\/engagements\/([^/]+)/);
   const engagementId = engagementMatch?.[1];
   const inEngagement = Boolean(engagementId) && engagementId !== "new";
@@ -21,6 +33,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         { href: `/engagements/${engagementId}/collect`, label: "Collect", icon: Radar },
         { href: `/engagements/${engagementId}/findings`, label: "Findings", icon: FileSearch },
         { href: `/engagements/${engagementId}/plan`, label: "GRC plan", icon: Activity },
+        { href: `/engagements/${engagementId}/report`, label: "Report", icon: FileText },
         { href: `/engagements/${engagementId}/export`, label: "Risk Ready", icon: Upload },
       ]
     : [];
@@ -28,7 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       <div className="flex min-h-screen">
-        <aside className="hidden w-60 shrink-0 border-r border-zinc-800 bg-zinc-950/80 p-4 md:flex md:flex-col">
+        <aside className="hidden w-60 shrink-0 border-r border-zinc-800 bg-zinc-950/80 p-4 md:flex md:flex-col print:!hidden">
           <Link href="/" className="mb-8 px-2">
             <div className="text-xs uppercase tracking-[0.2em] text-teal-400">SenseReady</div>
             <div className="text-sm text-zinc-400">Sensors for Risk Ready</div>
@@ -73,7 +86,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </p>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-3 md:hidden">
+          <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-3 md:hidden print:!hidden">
             <Link href="/" className="text-sm font-semibold text-teal-400">
               SenseReady
             </Link>
@@ -82,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
           </header>
           {inEngagement && (
-            <nav className="flex gap-1 overflow-x-auto border-b border-zinc-800 px-3 py-2 md:hidden">
+            <nav className="flex gap-1 overflow-x-auto border-b border-zinc-800 px-3 py-2 md:hidden print:!hidden">
               {engagementNav.map((item) => (
                 <Link
                   key={item.href}

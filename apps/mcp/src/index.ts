@@ -12,6 +12,7 @@ import {
   generatePlan,
   ingestExternalPayload,
   ingestOpenAntReport,
+  ingestReport,
   listEngagements,
   listFindings,
   loadNucleiFixture,
@@ -25,8 +26,26 @@ process.env.SENSEREADY_DATA_DIR ??= path.resolve(
   "../../../data",
 );
 
+import { mcpAccessDecision, MCP_ACCESS_DENIED } from "./auth";
+
 function text(data: unknown) {
   return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+}
+
+// Access control for the agent-facing surface. Every tool — read and write — is
+// gated behind a configured access token so client data is not exposed to an
+// unauthenticated caller. See ./auth for the decision.
+const ACCESS = mcpAccessDecision(process.env);
+
+function guarded<Args extends unknown[]>(
+  fn: (...args: Args) => Promise<ReturnType<typeof text>>,
+): (...args: Args) => Promise<ReturnType<typeof text> & { isError?: boolean }> {
+  return async (...args: Args) => {
+    if (!ACCESS.authorized) {
+      return { ...text(MCP_ACCESS_DENIED), isError: true };
+    }
+    return fn(...args);
+  };
 }
 
 const server = new McpServer({
@@ -40,6 +59,7 @@ server.tool(
   {
     clientName: z.string(),
     title: z.string(),
+    notes: z.string().optional(),
     authorizedBy: z.string().optional(),
     roeNotes: z.string().optional(),
     acknowledged: z.boolean().optional(),
@@ -47,11 +67,12 @@ server.tool(
     cidrs: z.array(z.string()).optional(),
     repoPaths: z.array(z.string()).optional(),
   },
-  async (args) =>
+  guarded(async (args) =>
     text(
       createEngagement({
         clientName: args.clientName,
         title: args.title,
+        notes: args.notes ?? "",
         authorization: {
           authorizedBy: args.authorizedBy ?? "",
           roeNotes: args.roeNotes ?? "",
@@ -65,11 +86,10 @@ server.tool(
         },
       }),
     ),
+  ),
 );
 
-server.tool("list_engagements", "List SenseReady engagements.", async () =>
-  text(listEngagements()),
-);
+server.tool("list_engagements", "List SenseReady engagements.", guarded(async () => text(listEngagements())));
 
 server.tool(
   "set_scope",
@@ -80,8 +100,9 @@ server.tool(
     cidrs: z.array(z.string()).default([]),
     repoPaths: z.array(z.string()).default([]),
   },
-  async (args) =>
+  guarded(async (args) =>
     text(setScope(args.engagementId, { hosts: args.hosts, cidrs: args.cidrs, repoPaths: args.repoPaths })),
+  ),
 );
 
 server.tool(
@@ -93,11 +114,13 @@ server.tool(
     roeNotes: z.string(),
     acknowledged: z.boolean(),
   },
-  async (args) => text(authorize(args.engagementId, args)),
+  guarded(async (args) => text(authorize(args.engagementId, args))),
 );
 
-server.tool("sensor_health", "Show Nuclei, Security Onion, OpenAnt, and external ingest status.", async () =>
-  text(sensorHealth()),
+server.tool(
+  "sensor_health",
+  "Show status for all sensors (Nuclei, Security Onion, OpenAnt, external ingest, and every registered report sensor).",
+  guarded(async () => text(sensorHealth())),
 );
 
 server.tool(
@@ -108,14 +131,14 @@ server.tool(
     targets: z.array(z.string()).min(1),
     tags: z.array(z.string()).optional(),
   },
-  async (args) => text(await collectNuclei(args)),
+  guarded(async (args) => text(await collectNuclei(args))),
 );
 
 server.tool(
   "load_nuclei_fixture",
   "Load the bundled Juice Shop Nuclei fixture when the binary is not installed.",
   { engagementId: z.string() },
-  async (args) => text(loadNucleiFixture(args.engagementId)),
+  guarded(async (args) => text(loadNucleiFixture(args.engagementId))),
 );
 
 server.tool(
@@ -125,7 +148,7 @@ server.tool(
     engagementId: z.string(),
     query: z.string().optional(),
   },
-  async (args) => text(await collectOnion(args)),
+  guarded(async (args) => text(await collectOnion(args))),
 );
 
 server.tool(
@@ -135,7 +158,18 @@ server.tool(
     engagementId: z.string(),
     reportPath: z.string(),
   },
-  async (args) => text(ingestOpenAntReport(args.engagementId, args.reportPath)),
+  guarded(async (args) => text(ingestOpenAntReport(args.engagementId, args.reportPath))),
+);
+
+server.tool(
+  "ingest_report",
+  "Ingest a report from any registered report sensor from an allowlisted path. sensor is one of: scuba (SCuBA M365), scubagoggles (Google Workspace), purple_knight (AD IOEs/IOCs), forest_druid (Tier 0 paths), bloodhound (AD attack paths), prowler (cloud CSPM), vuln_scanner (Nessus/OpenVAS/Qualys), scap (OpenSCAP/CIS-CAT), trivy (containers), sca (OSV dependencies), iac (Checkov/tfsec), secrets (Gitleaks), attestation (CIS self-assessment questionnaire), asset_inventory (enterprise assets), backup (data recovery), edr (endpoint/EDR), netdevice (network device audit), vendor_risk (service providers), training (security awareness), pentest (penetration-test results), attack_surface (external asset discovery via subfinder/amass/httpx), exposed_services (Shodan/Censys), breach_exposure (HaveIBeenPwned). Findings map to CIS/NIST/ISO controls. No live systems are queried.",
+  {
+    engagementId: z.string(),
+    sensor: z.string(),
+    reportPath: z.string(),
+  },
+  guarded(async (args) => text(ingestReport(args.engagementId, args.sensor, args.reportPath))),
 );
 
 server.tool(
@@ -145,22 +179,23 @@ server.tool(
     engagementId: z.string(),
     payload: z.unknown(),
   },
-  async (args) =>
+  guarded(async (args) =>
     text(ingestExternalPayload({ engagementId: args.engagementId, payload: args.payload })),
+  ),
 );
 
 server.tool(
   "list_findings",
   "List normalized findings for an engagement.",
   { engagementId: z.string() },
-  async (args) => text(listFindings(args.engagementId)),
+  guarded(async (args) => text(listFindings(args.engagementId))),
 );
 
 server.tool(
   "generate_grc_plan",
   "Map current findings to CIS, NIST CSF, and ISO 27001 controls and draft risks, evidence, and treatments.",
   { engagementId: z.string() },
-  async (args) => text(generatePlan(args.engagementId)),
+  guarded(async (args) => text(generatePlan(args.engagementId))),
 );
 
 server.tool(
@@ -170,13 +205,13 @@ server.tool(
     engagementId: z.string(),
     dryRun: z.boolean().default(true),
   },
-  async (args) => text(await exportEngagement(args.engagementId, args.dryRun)),
+  guarded(async (args) => text(await exportEngagement(args.engagementId, args.dryRun))),
 );
 
 server.tool(
   "seed_lab_engagement",
   "Create or return the ClearStream Juice Shop lab engagement with fixture scope.",
-  async () => text(seedLabEngagement()),
+  guarded(async () => text(seedLabEngagement())),
 );
 
 async function main() {

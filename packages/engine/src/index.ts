@@ -1,16 +1,22 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { applyMappings, buildGrcPlan } from "@senseready/controls";
-import { exportPlan as exportToRiskReady } from "@senseready/riskready";
+import { applyMappings, buildGrcPlan, computePosture } from "@senseready/controls";
+import { buildExportBundle, exportPlan as exportToRiskReady } from "@senseready/riskready";
 import type { CreateEngagement, Engagement, Finding, GrcPlan, Scope } from "@senseready/schema";
 import {
   allSensorHealth,
   assertEngagementRunnable,
   assertTargetInScope,
+  assertRepoInScope,
+  assertRepoScope,
+  cisCoverageForFindings,
   collectSecurityOnion,
+  getReportSensor,
   ingestExternal,
   ingestOpenAnt,
   parseNucleiJsonl,
+  REPORT_SENSORS,
   runNuclei,
 } from "@senseready/sensors";
 import {
@@ -39,8 +45,26 @@ function newId(prefix: string): string {
   return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
 }
 
+// Content-derived id so re-ingesting the same report upserts the same rows
+// instead of duplicating findings (and inflating the plan/export bundle).
+function stableFindingId(finding: Finding): string {
+  const key = [
+    finding.engagementId,
+    finding.source,
+    finding.severity,
+    finding.title,
+    finding.asset,
+    finding.description,
+    finding.mappedControls.map((control) => control.cis).join(","),
+  ].join("\u0000");
+  return `fnd_${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
+}
+
 function persistFindings(engagement: Engagement, findings: Finding[]): Finding[] {
-  const mapped = applyMappings(findings);
+  const mapped = applyMappings(findings).map((finding) => ({
+    ...finding,
+    id: stableFindingId(finding),
+  }));
   insertFindings(mapped);
   const nextStatus =
     engagement.status === "exported" ? "exported" : mapped.length ? "collecting" : engagement.status;
@@ -251,6 +275,41 @@ export function ingestOpenAntReport(engagementId: string, reportPath: string): F
   return result.findings;
 }
 
+/**
+ * Generic ingest for any registered report sensor (SCuBA, Purple Knight, Forest
+ * Druid, Prowler, vuln scanners, SCAP, Trivy, SCA, IaC, secrets, ScubaGoggles,
+ * BloodHound, ...). Scope enforcement, file reading, persistence, and run
+ * recording are handled here so a new sensor is just a registry descriptor.
+ */
+export function ingestReport(engagementId: string, sensorId: string, reportPath: string): Finding[] {
+  const engagement = requireEngagement(engagementId);
+  const sensor = getReportSensor(sensorId);
+  if (!sensor) {
+    throw new Error(`Unknown report sensor: ${sensorId}`);
+  }
+  assertRepoScope(engagement);
+  const artifactPath = assertRepoInScope(reportPath, engagement.scope);
+  if (!fs.existsSync(artifactPath)) {
+    throw new Error(`${sensor.label} report not found: ${artifactPath}`);
+  }
+  const raw = fs.readFileSync(artifactPath, "utf8");
+  const result = sensor.parse(raw, {
+    engagementId: engagement.id,
+    artifactPath,
+    scope: engagement.scope,
+  });
+  persistFindings(engagement, result.findings);
+  recordRun({
+    engagementId: engagement.id,
+    sensor: sensor.id,
+    status: "succeeded",
+    message: sensor.summaryMessage(result.summary),
+    findingCount: result.findings.length,
+    artifactPath,
+  });
+  return result.findings;
+}
+
 export function ingestExternalPayload(input: {
   engagementId: string;
   filePath?: string;
@@ -320,13 +379,79 @@ export function sensorHealth() {
   return allSensorHealth();
 }
 
+/** Engagement-scoped CIS v8.1 coverage computed from the findings actually ingested. */
+export function cisCoverageForEngagement(engagementId: string) {
+  return cisCoverageForFindings(listFindings(engagementId));
+}
+
+const SEVERITY_WEIGHT: Record<string, number> = { critical: 5, high: 4, medium: 3, low: 2, info: 1 };
+
+/**
+ * A client-facing assessment report for an engagement: executive posture,
+ * findings breakdown, CIS v8.1 coverage, top risks, POA&M, and a prioritized
+ * remediation roadmap. Read-only (does not mutate engagement state).
+ */
+export function assessmentReport(engagementId: string) {
+  const engagement = requireEngagement(engagementId);
+  const findings = applyMappings(listFindings(engagementId));
+  // Build the plan from the CURRENT findings so every section of the report
+  // (posture, controls, risks, POA&M, findings breakdown) shares one snapshot
+  // with the coverage view. A stale saved plan would make these disagree.
+  const plan = buildGrcPlan(engagementId, findings);
+  const posture = computePosture(plan);
+  const coverage = cisCoverageForFindings(findings);
+  const bundle = buildExportBundle(engagement, plan, { dryRun: true });
+
+  const risks = [...plan.risks].sort((a, b) => b.inherentScore - a.inherentScore);
+  const roadmap = [...(bundle.poamItems as Array<Record<string, unknown>>)].sort((a, b) => {
+    const sev = (SEVERITY_WEIGHT[String(b.severity)] ?? 0) - (SEVERITY_WEIGHT[String(a.severity)] ?? 0);
+    return sev !== 0 ? sev : String(a.scheduledCompletionDate).localeCompare(String(b.scheduledCompletionDate));
+  });
+
+  return {
+    generatedAt: nowIso(),
+    engagement: {
+      id: engagement.id,
+      clientName: engagement.clientName,
+      title: engagement.title,
+      status: engagement.status,
+      authorizedBy: engagement.authorization.authorizedBy,
+      scope: engagement.scope,
+    },
+    posture,
+    findings: {
+      total: plan.summary.findingCount,
+      bySeverity: plan.summary.bySeverity,
+      bySource: plan.summary.bySource,
+    },
+    controls: {
+      total: plan.summary.controlCount,
+      gaps: plan.controls.filter((c) => c.status === "gap").length,
+      partial: plan.controls.filter((c) => c.status === "partial").length,
+      evidenceOnly: plan.controls.filter((c) => c.status === "evidence-only").length,
+      items: plan.controls,
+    },
+    coverage,
+    risks,
+    nonconformities: plan.nonconformities,
+    poamItems: bundle.poamItems,
+    roadmap,
+    narrative: plan.narrative,
+  };
+}
+
 export function engagementOverview(id: string) {
   const engagement = requireEngagement(id);
+  const findings = listFindings(id);
+  // Posture and the control-gap count reflect the current findings (not a stale
+  // saved plan), so the dashboard stays consistent with the report.
+  const plan = findings.length ? buildGrcPlan(id, applyMappings(findings)) : null;
   return {
     engagement,
-    findings: listFindings(id),
+    findings,
     runs: listSensorRuns(id),
-    plan: latestPlan(id),
+    plan,
+    posture: plan ? computePosture(plan) : null,
     exports: listExportRuns(id),
     sensors: allSensorHealth(),
   };
@@ -358,12 +483,19 @@ export function seedLabEngagement(): Engagement {
         "so-manager.lab",
         "workstation.lab",
         "*.lab",
+        // Authorized external footprint for the client (OSINT sensors).
+        "clearstream.com",
+        "*.clearstream.com",
       ],
-      cidrs: ["127.0.0.1/32"],
+      cidrs: ["127.0.0.1/32", "203.0.113.0/24"],
       repoPaths: [
-        path.join(root, "lab/fixtures/openant"),
-        path.join(root, "lab/fixtures/external"),
-        path.join(root, "lab/fixtures/nuclei"),
+        ...new Set([
+          path.join(root, "lab/fixtures/openant"),
+          path.join(root, "lab/fixtures/external"),
+          path.join(root, "lab/fixtures/nuclei"),
+          // Every registered report sensor's fixture directory is in scope.
+          ...REPORT_SENSORS.map((sensor) => path.join(root, path.dirname(sensor.fixture))),
+        ]),
       ],
     },
   });

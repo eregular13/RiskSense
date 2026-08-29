@@ -1,0 +1,7 @@
+Host,IP,Status,Port,Tech,Title
+app.clearstream.com,203.0.113.10,live,443,nginx,ClearStream Payments
+vpn.clearstream.com,203.0.113.11,live,443,Citrix,Citrix Gateway Logon
+jenkins.dev.clearstream.com,203.0.113.12,live,8080,Jenkins,Dashboard [Jenkins]
+old-blog.clearstream.com,203.0.113.13,live,80,WordPress 4.9,ClearStream Blog
+test-api.clearstream.com,203.0.113.14,live,443,express,staging api
+legacy.clearstream.com,,down,,,

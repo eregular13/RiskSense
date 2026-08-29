@@ -1,0 +1,5 @@
+Device,Check,Severity,Status,Recommendation
+core-sw-01,Telnet remote management is enabled,high,fail,Disable Telnet and use SSH only
+edge-fw-01,Default SNMP community string in use,high,fail,Replace the default SNMP community string
+dist-sw-03,Unused switch ports are not disabled,medium,fail,Administratively disable unused ports
+core-sw-01,NTP is configured to trusted servers,low,pass,

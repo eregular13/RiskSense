@@ -1,0 +1,5 @@
+Host,Detection,Severity,Status,Coverage
+ws-hr-11,Trojan:Win32/Emotet,high,active,yes
+srv-web-02,Behavior:PowerShell downloader,medium,quarantined,yes
+ws-eng-04,,,,no
+laptop-sales-9,,,,yes
